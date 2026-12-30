@@ -49,7 +49,8 @@ async function main() {
 
   console.log("→ Mozo 101");
   const { data: mesas } = await m101.from("v_mesas_estado").select("*").order("numero");
-  ok((mesas ?? []).length === 20, `ve todas las mesas (${mesas?.length})`);
+  const { count: totalMesas } = await admin.from("mesas").select("id", { count: "exact", head: true });
+  ok((mesas ?? []).length > 0 && (mesas ?? []).length === totalMesas, `ve todas las mesas (${mesas?.length} de ${totalMesas})`);
   const estados = new Set((mesas ?? []).map((m) => m.estado));
   ok(["libre", "ocupada", "en_cocina", "pedido_listo", "cuenta_pedida"].every((e) => estados.has(e)), "estados derivados presentes");
 
@@ -79,6 +80,16 @@ async function main() {
   ok(!ce && !!cuenta, `abre mesa libre ${libre.numero}`);
   const dup = await m102.from("cuentas").insert({ mesa_id: libre.id, mozo_id: (await m102.auth.getUser()).data.user!.id, comensales: 2 });
   ok(dup.error?.code === "23505", "otro mozo no puede abrir la misma mesa");
+
+  // sin turno activo el mozo no puede enviar pedidos
+  const sinTurno = await m101.rpc("enviar_pedido", {
+    p_client_id: randomUUID(),
+    p_cuenta_id: cuenta!.id,
+    p_items: [{ producto_id: prods![0]!.id, cantidad: 1 }],
+  });
+  ok(!!sinTurno.error && /turno activo/i.test(sinTurno.error.message), "sin turno activo el mozo NO puede enviar pedidos");
+  const turno = await cocina.rpc("iniciar_turno");
+  ok(!turno.error, "cocina inicia el turno");
 
   const cid = randomUUID();
   const items = [{ producto_id: prods![0]!.id, cantidad: 2, nota: "sin sal", precio_unitario: 1 }];

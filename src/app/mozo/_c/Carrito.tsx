@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ChefHat, Minus, Plus, Trash2 } from "lucide-react";
+import { ChefHat, Clock, Minus, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { precio } from "@/lib/format";
@@ -18,6 +18,7 @@ export function BarraCarrito({ mesa }: { mesa: MesaEstado }) {
   const { cambiar, setNota, quitar, vaciar } = useCarrito();
   const encolar = useCola((s) => s.encolar);
   const productos = useLocal((s) => s.productos);
+  const turno = useLocal((s) => s.turno);
   const categorias = useLocal((s) => s.categorias);
   const [abierto, setAbierto] = useState(false);
   const [escudo, setEscudo] = useState(false);
@@ -29,7 +30,7 @@ export function BarraCarrito({ mesa }: { mesa: MesaEstado }) {
 
   const enviar = () => {
     // anti doble toque: un solo envío por carrito; además el client_id hace idempotente al servidor
-    if (enviando.current || !lineas.length) return;
+    if (enviando.current || !lineas.length || !turno) return; // sin turno activo no se envía (la base también lo bloquea)
     enviando.current = true;
     encolar({
       client_id: uuid(),
@@ -82,10 +83,17 @@ export function BarraCarrito({ mesa }: { mesa: MesaEstado }) {
               <span className="font-display text-xl font-bold uppercase">Total</span>
               <span className="font-mono text-2xl font-bold">{precio(total)}</span>
             </div>
+            {!turno && (
+              <p role="alert" className="flex items-start gap-2 rounded-md border-l-4 border-[#c27a00] bg-[#fbe3b5] px-3 py-2 font-bold text-[#6b3d00]">
+                <Clock className="mt-0.5 size-5 shrink-0" aria-hidden />
+                No hay un turno activo. Pedile a cocina que inicie el turno para poder enviar.
+              </p>
+            )}
             <button
               type="button"
               onClick={enviar}
-              className="flex h-16 w-full items-center justify-center gap-3 rounded-lg bg-rojo font-display text-2xl font-bold uppercase tracking-wide text-white shadow-[0_4px_0_var(--color-rojo-2)] active:translate-y-1 active:shadow-none"
+              disabled={!turno}
+              className="flex h-16 w-full items-center justify-center gap-3 rounded-lg bg-rojo font-display text-2xl font-bold uppercase tracking-wide text-white shadow-[0_4px_0_var(--color-rojo-2)] active:translate-y-1 active:shadow-none disabled:bg-tinta-3 disabled:shadow-none"
             >
               <ChefHat className="size-7" aria-hidden /> Enviar a cocina
             </button>
