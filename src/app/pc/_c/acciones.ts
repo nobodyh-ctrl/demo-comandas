@@ -1,6 +1,7 @@
 "use client";
 
 import { mensajeError } from "@/lib/format";
+import { avisarMesaCerrada } from "@/lib/push";
 import { avisar } from "@/lib/store/avisos";
 import { sincronizar, useLocal } from "@/lib/store/local";
 import { getSupabase } from "@/lib/supabase/client";
@@ -52,6 +53,7 @@ export function moverPedido(id: string, estado: EstadoPedido): Promise<void> {
 export async function actualizarCuenta(cuentaId: string, cambios: Record<string, unknown>): Promise<boolean> {
   const { error } = await getSupabase().from("cuentas").update(cambios).eq("id", cuentaId);
   if (error) avisar(mensajeError(error), "error");
+  else if (cambios.estado === "cerrada") avisarMesaCerrada(cuentaId);
   await sincronizar().catch(() => undefined);
   return !error;
 }

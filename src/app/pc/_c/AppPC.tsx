@@ -12,11 +12,20 @@ import { MenuPerfil } from "@/components/MenuPerfil";
 import { PieApp } from "@/components/PieApp";
 import { usePerfil } from "@/components/PerfilProvider";
 import { TurnoChip } from "@/components/TurnoChip";
-import { audioListo, desbloquearAudio, mantenerPantallaPrendida, pedirPermisoNotificaciones, sonarNuevo } from "@/lib/alertas";
+import {
+  audioListo,
+  desbloquearAudio,
+  mantenerPantallaPrendida,
+  notificar,
+  pedirPermisoNotificaciones,
+  sonarListo,
+  sonarNuevo,
+} from "@/lib/alertas";
 import { fechaCorta, hora, mensajeError, precio } from "@/lib/format";
 import { avisar } from "@/lib/store/avisos";
 import { sincronizar, useLocal } from "@/lib/store/local";
 import { getSupabase } from "@/lib/supabase/client";
+import { useMesasCerradas } from "@/lib/useMesasCerradas";
 import { PlanoVivo } from "./PlanoVivo";
 import { TableroCocina } from "./TableroCocina";
 import { useAlertasCocina } from "./useAlertasCocina";
@@ -44,6 +53,16 @@ export function AppPC() {
   const [confirmarFin, setConfirmarFin] = useState(false);
   const [finalizando, setFinalizando] = useState(false);
   const { recientes, nuevos, cuentasPedidas } = useAlertasCocina(!!turno);
+  const perfiles = useLocal((s) => s.perfiles);
+
+  // mesa cerrada: aviso en la app + sonido corto + notificación de Windows
+  useMesasCerradas((m) => {
+    const mozo = perfiles.find((p) => p.id === m.mozo_id)?.nombre;
+    avisar(`Mesa ${m.numero} cerrada · ${precio(m.total)}`, "ok");
+    if (!turno) return;
+    sonarListo();
+    void notificar(`Mesa ${m.numero} cerrada`, `Cobrado ${precio(m.total)}${mozo ? ` · Atendió ${mozo}` : ""}`, `cerrada-${m.cuenta_id}`);
+  });
 
   useEffect(() => {
     try {

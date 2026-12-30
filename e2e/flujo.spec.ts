@@ -140,7 +140,12 @@ test.describe.serial("flujo completo mozo → cocina → mozo", () => {
 
   test("al finalizar el turno se ve el resumen y se descarga el PDF", async () => {
     await mozo.getByRole("button", { name: "Cerrar mesa" }).click();
+    const avisoPush = mozo.waitForResponse((r) => r.url().includes("/api/push/mesa-cerrada"));
     await mozo.getByRole("alertdialog").getByRole("button", { name: "Cerrar mesa" }).click();
+    // aviso de mesa cerrada: confirmación al mozo, aviso en la PC y push a los demás mozos
+    await expect(mozo.getByText(/Cerraste la mesa 4/)).toBeVisible({ timeout: 5_000 });
+    await expect(cocina.getByText(/Mesa 4 cerrada/)).toBeVisible({ timeout: 5_000 });
+    expect((await avisoPush).status()).toBe(200);
     await expect(cocina.getByRole("region", { name: "Cuentas pedidas" }).getByText(/Mesa 4 ·/)).toBeHidden({ timeout: 5_000 });
 
     await cocina.getByRole("button", { name: "Finalizar turno" }).click();

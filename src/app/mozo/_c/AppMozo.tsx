@@ -2,11 +2,13 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
-import { desbloquearAudio } from "@/lib/alertas";
-import { fechaCorta, hora } from "@/lib/format";
+import { usePerfil } from "@/components/PerfilProvider";
+import { desbloquearAudio, notificar, vibrar } from "@/lib/alertas";
+import { fechaCorta, hora, precio } from "@/lib/format";
 import { avisar } from "@/lib/store/avisos";
 import { iniciarCola } from "@/lib/store/cola";
 import { useLocal } from "@/lib/store/local";
+import { useMesasCerradas } from "@/lib/useMesasCerradas";
 import { MesaDetalle } from "./MesaDetalle";
 import { MisMesas } from "./MisMesas";
 
@@ -36,6 +38,20 @@ export function AppMozo() {
     if (turno) avisar(`Turno activo · ${fechaCorta(turno.iniciado_en)} desde ${hora(turno.iniciado_en)}`, "ok");
     else avisar("Todavía no hay un turno activo. Avisá en cocina.", "info");
   }, [cargado, turno]);
+
+  // mesa cerrada: al que la cerró, confirmación; a los demás, "quedó libre" (+ vibración y notificación)
+  const perfil = usePerfil();
+  const perfiles = useLocal((s) => s.perfiles);
+  useMesasCerradas((m) => {
+    if (m.mozo_id === perfil.id) {
+      avisar(`Cerraste la mesa ${m.numero} · ${precio(m.total)}`, "ok");
+      return;
+    }
+    const quien = perfiles.find((p) => p.id === m.mozo_id)?.nombre;
+    avisar(`Mesa ${m.numero} quedó libre`, "info");
+    vibrar(60);
+    void notificar(`Mesa ${m.numero} quedó libre`, quien ? `Atendió ${quien}` : "Ya se puede ocupar", `cerrada-${m.cuenta_id}`);
+  });
 
   const irAMesa = useCallback((id: string) => {
     window.history.pushState({ mesa: id }, "", `/mozo?mesa=${id}`);

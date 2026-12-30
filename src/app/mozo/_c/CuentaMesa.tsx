@@ -8,6 +8,7 @@ import { ESTADO_PEDIDO } from "@/lib/estados";
 import { hora, mensajeError, minutosDesde, precio, tiempo } from "@/lib/format";
 import { useAhora } from "@/lib/hooks";
 import { sincronizar, useLocal } from "@/lib/store/local";
+import { avisarMesaCerrada } from "@/lib/push";
 import { getSupabase } from "@/lib/supabase/client";
 import type { EstadoPedido, MesaEstado } from "@/lib/types";
 
@@ -180,6 +181,7 @@ export function CuentaMesa({ mesa, soloLectura = false, onCerrada }: { mesa: Mes
             peligro
             onConfirmar={async () => {
               const ok = await actualizarCuenta({ estado: "cerrada" });
+              if (ok) avisarMesaCerrada(mesa.cuenta_id!);
               if (ok) onCerrada();
             }}
           />

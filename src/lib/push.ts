@@ -135,3 +135,13 @@ export async function desactivarPush(): Promise<void> {
     /* no bloquear el cierre de sesión */
   }
 }
+
+/** Tras cerrar una mesa: el servidor avisa por push a los demás mozos (aunque tengan la app cerrada). */
+export function avisarMesaCerrada(cuentaId: string): void {
+  void fetch("/api/push/mesa-cerrada", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cuentaId }),
+    keepalive: true,
+  }).catch(() => undefined); // si falla, los mozos con la app abierta igual lo ven en vivo
+}
