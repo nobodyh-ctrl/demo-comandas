@@ -1,12 +1,13 @@
 "use client";
 
 import clsx from "clsx";
-import { BellRing, CloudOff, Users } from "lucide-react";
+import { BellOff, BellRing, CloudOff, LoaderCircle, Share, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { IndicadorConexion } from "@/components/IndicadorConexion";
 import { AvatarMozo, MenuPerfil } from "@/components/MenuPerfil";
 import { usePerfil } from "@/components/PerfilProvider";
-import { desbloquearAudio, pedirPermisoNotificaciones } from "@/lib/alertas";
+import { desbloquearAudio, vibrar } from "@/lib/alertas";
+import { activarPush, estadoPush, sincronizarPush, type EstadoPush } from "@/lib/push";
 import { ESTADO_MESA } from "@/lib/estados";
 import { minutosDesde, tiempo } from "@/lib/format";
 import { useAhora, useOnline } from "@/lib/hooks";
@@ -197,26 +198,95 @@ function MesaTile({
   );
 }
 
+/**
+ * Notificaciones del celular (Web Push): llegan aunque la app esté cerrada o la pantalla bloqueada.
+ * iPhone: solo con la app instalada en la pantalla de inicio (iOS 16.4+).
+ */
 function ActivarAvisos() {
-  const [visible, setVisible] = useState(false);
+  const [estado, setEstado] = useState<EstadoPush | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const [oculto, setOculto] = useState(false);
+  const [fallo, setFallo] = useState(false);
+
   useEffect(() => {
-    setVisible(typeof Notification !== "undefined" && Notification.permission === "default");
+    void estadoPush().then(setEstado);
+    void sincronizarPush(); // si ya había permiso, re-registra este celular para el mozo actual
+    try {
+      setOculto(localStorage.getItem("comandas-aviso-push-oculto") === "1");
+    } catch {}
   }, []);
-  if (!visible) return null;
+
+  if (!estado || estado === "activo" || estado === "no-soportado") return null;
+  if (oculto && estado !== "pendiente") return null;
+
+  const ocultar = () => {
+    setOculto(true);
+    try {
+      localStorage.setItem("comandas-aviso-push-oculto", "1");
+    } catch {}
+  };
+
+  if (estado === "ios-instalar") {
+    return (
+      <aside className="relative rounded-lg border-2 border-dashed border-tinta-3 bg-papel-2 p-3 pr-12 text-[15px]">
+        <p className="flex items-center gap-2 font-bold">
+          <BellRing className="size-5 text-rojo" aria-hidden /> Avisos con la app cerrada
+        </p>
+        <p className="mt-1 text-tinta-2">
+          En iPhone hay que <b>instalar la app</b>: tocá <Share className="inline size-4 align-[-2px]" aria-label="Compartir" />{" "}
+          Compartir → <b>Agregar a inicio</b>, abrila desde el ícono y activá los avisos ahí.
+        </p>
+        <button type="button" onClick={ocultar} className="absolute right-1 top-1 grid size-11 place-items-center" aria-label="Cerrar aviso">
+          <X className="size-5" />
+        </button>
+      </aside>
+    );
+  }
+
+  if (estado === "bloqueado") {
+    return (
+      <aside className="relative rounded-lg border-2 border-[#c27a00] bg-[#fbe3b5] p-3 pr-12 text-[15px] text-[#6b3d00]">
+        <p className="flex items-center gap-2 font-bold">
+          <BellOff className="size-5" aria-hidden /> Las notificaciones están bloqueadas
+        </p>
+        <p className="mt-1">
+          Activalas en los ajustes del celular (Notificaciones → Comandas). Mientras tanto, los avisos aparecen dentro de la app.
+        </p>
+        <button type="button" onClick={ocultar} className="absolute right-1 top-1 grid size-11 place-items-center" aria-label="Cerrar aviso">
+          <X className="size-5" />
+        </button>
+      </aside>
+    );
+  }
+
   return (
     <button
       type="button"
+      disabled={cargando}
       onClick={async () => {
-        void pedirPermisoNotificaciones(); // no esperar: el cartel del navegador puede quedar sin respuesta
-        setVisible(false);
-        await desbloquearAudio();
+        setCargando(true);
+        // primero el permiso (iOS lo exige dentro del toque), después el audio
+        const final = await activarPush().catch(() => "error" as const);
+        void desbloquearAudio();
+        setCargando(false);
+        if (final === "error") {
+          setFallo(true);
+          return;
+        }
+        setFallo(false);
+        setEstado(final);
+        if (final === "activo") vibrar(40);
       }}
-      className="flex min-h-14 w-full items-center gap-3 rounded-lg border-2 border-tinta bg-white px-3 text-left font-bold"
+      className="flex min-h-14 w-full items-center gap-3 rounded-lg border-2 border-tinta bg-white px-3 text-left font-bold disabled:opacity-60"
     >
-      <BellRing className="size-6 shrink-0 text-rojo" aria-hidden />
+      {cargando ? <LoaderCircle className="size-6 shrink-0 animate-spin" aria-hidden /> : <BellRing className="size-6 shrink-0 text-rojo" aria-hidden />}
       <span>
-        Activar avisos
-        <span className="block text-sm font-normal text-tinta-2">Para enterarte cuando un pedido está listo.</span>
+        Activar notificaciones
+        <span className="block text-sm font-normal text-tinta-2">
+          {fallo
+            ? "No se pudo activar. Revisá la conexión y probá de nuevo; mientras tanto avisamos dentro de la app."
+            : "Te avisa en el celular cuando un pedido está listo, aunque la app esté cerrada."}
+        </span>
       </span>
     </button>
   );

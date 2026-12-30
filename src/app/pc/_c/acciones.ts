@@ -6,10 +6,23 @@ import { sincronizar, useLocal } from "@/lib/store/local";
 import { getSupabase } from "@/lib/supabase/client";
 import type { EstadoPedido } from "@/lib/types";
 
+async function avisarMozoPorPush(pedidoId: string) {
+  try {
+    await fetch("/api/push/listo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pedidoId }),
+      keepalive: true,
+    });
+  } catch {
+    /* si falla, el mozo igual lo ve en la app (realtime) */
+  }
+}
+
 /** Cola por pedido: dos toques rápidos (Empezar → Listo) llegan a la base en orden, nunca al revés. */
 const enCurso = new Map<string, Promise<void>>();
 
-/** Cambio de estado optimista: se ve al instante y se revierte si falla. */
+/** Cambio de estado optimista: se ve al instante y se revierte si falla. Al pasar a "listo" avisa por push. */
 export function moverPedido(id: string, estado: EstadoPedido): Promise<void> {
   useLocal.setState({
     pedidos: useLocal
@@ -19,7 +32,12 @@ export function moverPedido(id: string, estado: EstadoPedido): Promise<void> {
   const previa = enCurso.get(id) ?? Promise.resolve();
   const siguiente = previa.then(async () => {
     const { error } = await getSupabase().from("pedidos").update({ estado }).eq("id", id);
-    if (error) avisar(mensajeError(error), "error");
+    if (error) {
+      avisar(mensajeError(error), "error");
+      return;
+    }
+    // notificación del sistema al celular del mozo (aunque tenga la app cerrada)
+    if (estado === "listo") void avisarMozoPorPush(id);
   });
   enCurso.set(id, siguiente);
   void siguiente.finally(() => {

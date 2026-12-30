@@ -66,6 +66,7 @@ pnpm test:e2e                  # flujo completo mozo → cocina → mozo + sesi�
 - [ ] La noche anterior: **Reiniciar demo** y probar un pedido de punta a punta.
 - [ ] Abrir la PC en `/pc`, loguear como `admin@demo.local`, tocar **Iniciar turno** y aceptar las notificaciones. Subir el volumen.
 - [ ] Tener los celulares **instalados como app** (Android: "Instalar app"; iPhone: Compartir → Agregar a inicio) y **logueados dentro de la app** (mozos 101 y 102).
+- [ ] En cada celular tocar **Activar notificaciones** y aceptar. Probar: bloquear el celular, marcar un pedido "Listo" en la PC → tiene que llegar la notificación del sistema.
 - [ ] Probar la red del lugar: indicador **"En vivo"** en verde en PC y celulares.
 - [ ] Tener **datos móviles de respaldo** (hotspot del celular para la PC).
 - [ ] Grabar un **video de respaldo** del flujo completo (por si falla todo).
@@ -82,6 +83,7 @@ pnpm test:e2e                  # flujo completo mozo → cocina → mozo + sesi�
 - **Tiempo real**: un canal Realtime por cliente; cualquier cambio dispara una resincronización completa (debounce), más resync al reconectar, al volver a la pestaña y cada 30 s como red de seguridad.
 - **Sesión que no se cierra**: `@supabase/ssr` con cookies de 400 días, `persistSession` + `autoRefreshToken`; el middleware refresca el token. Solo sale con "Cerrar sesión".
 - **Offline**: service worker propio (interfaz cache-first, páginas network-first), última foto del local en el dispositivo y cola de pedidos persistente.
+- **Notificaciones del celular (Web Push)**: el mozo toca "Activar notificaciones" y el celular se suscribe (`push_suscripciones`, RLS). Cuando la cocina marca "Listo", `POST /api/push/listo` verifica en el servidor que quien llama es cocina/admin y que el pedido está listo, y envía con VAPID a los celulares del mozo; el service worker muestra la notificación aunque la app esté cerrada. Android: Chrome, instalada o no. **iPhone: solo con la app instalada en inicio (iOS 16.4+)**. Al cerrar sesión se desuscribe el celular. Variables: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
 - **PIN de mozo**: Supabase Auth exige ≥ 6 caracteres; el PIN se transforma de forma determinística (`cmd-<pin>`). No agrega ni quita seguridad respecto del PIN: la defensa contra fuerza bruta es el rate limit de Auth. Para producción real conviene PIN de 6 dígitos.
 - **Build con webpack**: Turbopack no pudo bajar Google Fonts en la máquina de desarrollo; `dev` y `build` usan webpack.
 

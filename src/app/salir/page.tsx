@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { desactivarPush } from "@/lib/push";
 import { borrarFotoLocal } from "@/lib/store/local";
 import { getSupabase } from "@/lib/supabase/client";
 
@@ -12,8 +13,9 @@ export default function Salir() {
     // páginas cacheadas por el SW pueden tener datos del usuario: se borran al salir
     navigator.serviceWorker?.controller?.postMessage("limpiar-paginas");
     borrarFotoLocal();
-    getSupabase()
-      .auth.signOut({ scope: "local" })
+    // primero desuscribir este celular (necesita la sesión para borrar la fila), después salir
+    desactivarPush()
+      .then(() => getSupabase().auth.signOut({ scope: "local" }))
       .finally(() => window.location.replace(destino));
   }, []);
   return (

@@ -3,7 +3,7 @@
  * - Páginas: network-first con copia en caché, para abrir la app sin red.
  * - Supabase (datos/realtime) NUNCA se cachea: los pedidos sin red van a la cola local.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const ESTATICOS = `comandas-estaticos-${VERSION}`;
 const PAGINAS = `comandas-paginas-${VERSION}`;
 const PRECACHE = ["/offline", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -74,12 +74,40 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+/* --------- Web Push: "Pedido listo" aunque la app esté cerrada (Android e iOS instalada) --------- */
+self.addEventListener("push", (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch {
+    d = { titulo: "Comandas", cuerpo: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(d.titulo || "Pedido listo", {
+      body: d.cuerpo || "Pasá a buscarlo por la cocina.",
+      tag: d.tag || "comandas", // mismo tag que el aviso interno: no se duplica
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [200, 100, 200, 100, 300],
+      icon: "/icons/icon-192.png",
+      badge: "/icons/favicon-48.png",
+      data: { url: d.url || "/mozo" },
+    }),
+  );
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const destino = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
-      const w = ws.find((x) => "focus" in x);
-      return w ? w.focus() : self.clients.openWindow("/");
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (ws) => {
+      const w = ws.find((x) => x.url.startsWith(self.location.origin) && "focus" in x);
+      if (w) {
+        await w.focus();
+        if ("navigate" in w) return w.navigate(destino);
+        return w;
+      }
+      return self.clients.openWindow(destino);
     }),
   );
 });
