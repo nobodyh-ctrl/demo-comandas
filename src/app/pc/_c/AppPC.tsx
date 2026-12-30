@@ -52,10 +52,12 @@ export function AppPC() {
   }, []);
 
   const iniciarTurno = async () => {
+    // pedir permiso dentro del gesto, pero SIN esperar: si nadie responde el cartel del
+    // navegador, la promesa queda pendiente para siempre y el turno no arrancaría
+    void pedirPermisoNotificaciones();
+    void mantenerPantallaPrendida();
     await desbloquearAudio();
     sonarNuevo(); // confirma que se escucha
-    await pedirPermisoNotificaciones();
-    await mantenerPantallaPrendida();
     setTurno(true);
   };
 

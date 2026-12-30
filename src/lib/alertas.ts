@@ -18,7 +18,10 @@ function audio(): AudioContext | null {
 export async function desbloquearAudio(): Promise<boolean> {
   const c = audio();
   if (!c) return false;
-  if (c.state === "suspended") await c.resume().catch(() => undefined);
+  if (c.state === "suspended") {
+    // tope de 1 s: nunca bloquear la UI esperando al audio
+    await Promise.race([c.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 1000))]);
+  }
   // un "silencio" para terminar de desbloquear iOS
   const o = c.createOscillator();
   const g = c.createGain();

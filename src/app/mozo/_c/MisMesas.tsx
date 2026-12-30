@@ -207,9 +207,9 @@ function ActivarAvisos() {
     <button
       type="button"
       onClick={async () => {
-        await desbloquearAudio();
-        await pedirPermisoNotificaciones();
+        void pedirPermisoNotificaciones(); // no esperar: el cartel del navegador puede quedar sin respuesta
         setVisible(false);
+        await desbloquearAudio();
       }}
       className="flex min-h-14 w-full items-center gap-3 rounded-lg border-2 border-tinta bg-white px-3 text-left font-bold"
     >
