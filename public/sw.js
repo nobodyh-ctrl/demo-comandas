@@ -3,7 +3,7 @@
  * - Páginas: network-first con copia en caché, para abrir la app sin red.
  * - Supabase (datos/realtime) NUNCA se cachea: los pedidos sin red van a la cola local.
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const ESTATICOS = `comandas-estaticos-${VERSION}`;
 const PAGINAS = `comandas-paginas-${VERSION}`;
 const PRECACHE = ["/offline", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -82,8 +82,10 @@ self.addEventListener("push", (event) => {
   } catch {
     d = { titulo: "Comandas", cuerpo: event.data ? event.data.text() : "" };
   }
+  const titulo = d.titulo || "Pedido listo";
   event.waitUntil(
-    self.registration.showNotification(d.titulo || "Pedido listo", {
+    self.registration
+      .showNotification(titulo, {
       body: d.cuerpo || "Pasá a buscarlo por la cocina.",
       tag: d.tag || "comandas", // mismo tag que el aviso interno: no se duplica
       renotify: true,
@@ -92,7 +94,10 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/favicon-48.png",
       data: { url: d.url || "/mozo" },
-    }),
+      })
+      // avisa a las pestañas abiertas que se mostró (diagnóstico y pruebas automáticas)
+      .then(() => self.clients.matchAll({ type: "window", includeUncontrolled: true }))
+      .then((ws) => ws.forEach((w) => w.postMessage({ tipo: "push-mostrado", titulo }))),
   );
 });
 

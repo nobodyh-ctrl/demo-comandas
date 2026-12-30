@@ -1,9 +1,12 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { desbloquearAudio } from "@/lib/alertas";
+import { fechaCorta, hora } from "@/lib/format";
+import { avisar } from "@/lib/store/avisos";
 import { iniciarCola } from "@/lib/store/cola";
+import { useLocal } from "@/lib/store/local";
 import { MesaDetalle } from "./MesaDetalle";
 import { MisMesas } from "./MisMesas";
 
@@ -22,6 +25,17 @@ export function AppMozo() {
     window.addEventListener("pointerdown", desbloquear, { once: true });
     return () => window.removeEventListener("pointerdown", desbloquear);
   }, []);
+
+  // cada vez que el mozo entra a la app: avisarle qué turno está activo
+  const turno = useLocal((s) => s.turno);
+  const cargado = useLocal((s) => s.cargado);
+  const avisado = useRef(false);
+  useEffect(() => {
+    if (!cargado || avisado.current) return;
+    avisado.current = true;
+    if (turno) avisar(`Turno activo · ${fechaCorta(turno.iniciado_en)} desde ${hora(turno.iniciado_en)}`, "ok");
+    else avisar("Todavía no hay un turno activo. Avisá en cocina.", "info");
+  }, [cargado, turno]);
 
   const irAMesa = useCallback((id: string) => {
     window.history.pushState({ mesa: id }, "", `/mozo?mesa=${id}`);

@@ -46,16 +46,32 @@ test("push: el service worker muestra la notificación del sistema al recibir un
     await cdp.send("ServiceWorker.enable");
     const registrationId = await registro;
 
-    await cdp.send("ServiceWorker.deliverPushMessage", {
-      origin: new URL(BASE).origin,
-      registrationId,
-      data: JSON.stringify({ titulo: "Pedido listo — Mesa 9", cuerpo: "2× Flan mixto", url: "/mozo", tag: "listo-e2e" }),
+    // el SW avisa a la pestaña cada vez que muestra una notificación (Chrome headless no las
+    // conserva en getNotifications, así que se verifica por este mensaje)
+    await p.evaluate(() => {
+      const w = window as unknown as { __push: string[] };
+      w.__push = [];
+      navigator.serviceWorker.addEventListener("message", (e) => {
+        if (e.data?.tipo === "push-mostrado") w.__push.push(e.data.titulo);
+      });
     });
 
+    // reintenta la entrega hasta que el worker esté activo y muestre la notificación
     await expect
-      .poll(() => p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title)), {
-        timeout: 10_000,
-      })
+      .poll(
+        async () => {
+          await cdp
+            .send("ServiceWorker.deliverPushMessage", {
+              origin: new URL(BASE).origin,
+              registrationId,
+              data: JSON.stringify({ titulo: "Pedido listo — Mesa 9", cuerpo: "2× Flan mixto", url: "/mozo", tag: "listo-e2e" }),
+            })
+            .catch(() => undefined);
+          await p.waitForTimeout(300);
+          return p.evaluate(() => (window as unknown as { __push: string[] }).__push);
+        },
+        { timeout: 15_000 },
+      )
       .toContain("Pedido listo — Mesa 9");
   } finally {
     await navegador.close();
@@ -92,7 +108,7 @@ test("push: al marcar listo, el servidor envía a los celulares del mozo", async
     await c.getByLabel("Contraseña").fill(CLAVE_PC);
     await c.getByRole("button", { name: "Entrar" }).click();
     await c.waitForURL("**/pc");
-    await c.getByRole("button", { name: "Iniciar turno" }).click();
+    await c.getByRole("dialog").getByRole("button", { name: "Iniciar turno" }).click();
     await c.getByRole("tab", { name: /Cocina/ }).click();
 
     const respuesta = c.waitForResponse((r) => r.url().includes("/api/push/listo"));

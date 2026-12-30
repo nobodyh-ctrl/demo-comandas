@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { getSupabase } from "@/lib/supabase/client";
-import type { Categoria, MesaEstado, Pedido, Perfil, Producto, Zona } from "@/lib/types";
+import type { Categoria, MesaEstado, Pedido, Perfil, Producto, Turno, Zona } from "@/lib/types";
 
 export type Conexion = "conectando" | "en_vivo" | "reconectando";
 
@@ -16,6 +16,8 @@ interface LocalState {
   productos: Producto[];
   /** pedidos de todas las cuentas vivas (incluye entregados, para la cuenta) */
   pedidos: Pedido[];
+  /** turno abierto (null = no hay turno activo) */
+  turno: Turno | null;
   ultimaSync: number;
   error: string | null;
 }
@@ -29,6 +31,7 @@ export const useLocal = create<LocalState>(() => ({
   categorias: [],
   productos: [],
   pedidos: [],
+  turno: null,
   ultimaSync: 0,
   error: null,
 }));
@@ -42,7 +45,7 @@ export async function sincronizar(): Promise<void> {
   const supabase = getSupabase();
   const mia = ++secuencia;
 
-  const [zonas, mesas, perfiles, categorias, productos, pedidos] = await Promise.all([
+  const [zonas, mesas, perfiles, categorias, productos, pedidos, turno] = await Promise.all([
     supabase.from("zonas").select("id, nombre, orden").order("orden"),
     supabase.from("v_mesas_estado").select("*").order("numero"),
     supabase.from("perfiles").select("id, nombre, codigo_mozo, rol, color, activo").order("codigo_mozo"),
@@ -58,11 +61,13 @@ export async function sincronizar(): Promise<void> {
       )
       .neq("cuentas.estado", "cerrada")
       .order("creado_en"),
+    supabase.from("turnos").select("id, iniciado_en, iniciado_por, cerrado_en").is("cerrado_en", null).maybeSingle(),
   ]);
 
   if (mia !== secuencia) return; // llegó una respuesta más nueva
 
-  const err = zonas.error ?? mesas.error ?? perfiles.error ?? categorias.error ?? productos.error ?? pedidos.error;
+  const err =
+    zonas.error ?? mesas.error ?? perfiles.error ?? categorias.error ?? productos.error ?? pedidos.error ?? turno.error;
   if (err) {
     useLocal.setState({ error: err.message });
     throw err;
@@ -72,6 +77,7 @@ export async function sincronizar(): Promise<void> {
 
   const datos = {
     ultimaSync: Date.now(),
+    turno: (turno.data ?? null) as Turno | null,
     zonas: (zonas.data ?? []) as Zona[],
     mesas: ((mesas.data ?? []) as MesaEstado[]).map((m) => ({
       ...m,
@@ -130,7 +136,7 @@ export function borrarFotoLocal() {
 /* Realtime: un canal, cualquier cambio => resincronizar (con debounce) */
 /* ------------------------------------------------------------------ */
 
-const TABLAS = ["cuentas", "pedidos", "pedido_items", "mesas", "zonas", "productos", "categorias", "perfiles"];
+const TABLAS = ["cuentas", "pedidos", "pedido_items", "mesas", "zonas", "productos", "categorias", "perfiles", "turnos"];
 
 let refs = 0;
 let detener: (() => void) | null = null;

@@ -25,6 +25,18 @@ export function hora(iso: string): string {
   return new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
+/** "lun 30/12" */
+export function fechaCorta(iso: string): string {
+  const d = new Date(iso);
+  const dia = d.toLocaleDateString("es-AR", { weekday: "short" }).replace(".", "");
+  return `${dia} ${d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })}`;
+}
+
+/** "lunes 30 de diciembre de 2026" */
+export function fechaLarga(iso: string): string {
+  return new Date(iso).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
 export function iniciales(nombre: string): string {
   return nombre
     .split(/\s+/)

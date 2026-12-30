@@ -59,6 +59,12 @@ export function sonarNuevo() {
   tono(1318.5, 0.32, 0.6, 0.18); // mi
 }
 
+/** "Pidieron la cuenta": ding-dong descendente, distinto del pedido nuevo. */
+export function sonarCuenta() {
+  tono(1174.7, 0, 0.45, 0.22, "triangle"); // re
+  tono(880, 0.3, 0.7, 0.2, "triangle"); // la
+}
+
 /** Aviso corto de "pedido listo" en el celular. */
 export function sonarListo() {
   tono(1318.5, 0, 0.18, 0.25, "triangle");

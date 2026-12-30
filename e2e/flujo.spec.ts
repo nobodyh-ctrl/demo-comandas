@@ -63,9 +63,25 @@ test.describe.serial("flujo completo mozo → cocina → mozo", () => {
     await cocina.getByLabel("Contraseña").fill(CLAVE_PC);
     await cocina.getByRole("button", { name: "Entrar" }).click();
     await cocina.waitForURL("**/pc");
-    await cocina.getByRole("button", { name: "Iniciar turno" }).click();
+    await cocina.getByRole("dialog").getByRole("button", { name: "Iniciar turno" }).click();
+    await expect(cocina.getByRole("dialog")).toBeHidden();
     await cocina.getByRole("tab", { name: /Cocina/ }).click();
     await expect(cocina.getByRole("status").filter({ hasText: "En vivo" })).toBeVisible({ timeout: 15_000 });
+    await expect(cocina.getByRole("status", { name: /Turno activo/ })).toBeVisible();
+  });
+
+  test("el turno sigue abierto al navegar: no vuelve a pedir 'Iniciar turno'", async () => {
+    await cocina.getByRole("link", { name: "Turnos" }).click();
+    await cocina.waitForURL("**/pc/turnos");
+    await cocina.getByRole("link", { name: "Volver al salón" }).click();
+    await cocina.waitForURL("**/pc");
+    await expect(cocina.getByText(/Turno activo ·/).first()).toBeVisible();
+    await expect(cocina.getByRole("dialog")).toHaveCount(0);
+    await cocina.getByRole("tab", { name: /Cocina/ }).click();
+  });
+
+  test("el mozo ve el turno activo", async () => {
+    await expect(mozo.getByRole("status", { name: /Turno activo/ })).toBeVisible({ timeout: 10_000 });
   });
 
   test("el mozo abre la mesa 4 y toma un pedido de 4 productos en menos de 20 s", async () => {
@@ -104,6 +120,34 @@ test.describe.serial("flujo completo mozo → cocina → mozo", () => {
 
   test("el mozo recibe el aviso de pedido listo", async () => {
     await expect(mozo.getByRole("region", { name: "Pedidos listos" }).getByText(/Listo — Mesa 4/i)).toBeVisible({ timeout: 5_000 });
+  });
+
+  test("la PC avisa cuando una mesa pide la cuenta", async () => {
+    await mozo.getByRole("tab", { name: "Cuenta" }).click();
+    await mozo.getByRole("button", { name: "Pidió la cuenta" }).click();
+    const franja = cocina.getByRole("region", { name: "Cuentas pedidas" });
+    await expect(franja.getByText(/Mesa 4 ·/)).toBeVisible({ timeout: 5_000 });
+    await expect(cocina.getByText(/Mesa 4 pidió la cuenta/)).toBeVisible(); // aviso en la app
+  });
+
+  test("al finalizar el turno se ve el resumen y se descarga el PDF", async () => {
+    await mozo.getByRole("button", { name: "Cerrar mesa" }).click();
+    await mozo.getByRole("alertdialog").getByRole("button", { name: "Cerrar mesa" }).click();
+    await expect(cocina.getByRole("region", { name: "Cuentas pedidas" }).getByText(/Mesa 4 ·/)).toBeHidden({ timeout: 5_000 });
+
+    await cocina.getByRole("button", { name: "Finalizar turno" }).click();
+    await cocina.getByRole("alertdialog").getByRole("button", { name: "Finalizar turno" }).click();
+    await cocina.waitForURL("**/pc/turnos/**");
+    await expect(cocina.getByText("Cierre de turno")).toBeVisible();
+    await expect(cocina.getByText(/Mesa 4 cerrada/)).toBeVisible();
+    await expect(cocina.getByText(/Milanesa napolitana/).first()).toBeVisible();
+
+    const descarga = cocina.waitForEvent("download");
+    await cocina.getByRole("button", { name: "Descargar PDF" }).click();
+    const archivo = await descarga;
+    expect(archivo.suggestedFilename()).toMatch(/^turno-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/);
+    const ruta = await archivo.path();
+    expect((await import("node:fs")).readFileSync(ruta).subarray(0, 4).toString()).toBe("%PDF");
   });
 });
 

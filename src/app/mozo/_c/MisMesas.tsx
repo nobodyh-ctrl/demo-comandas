@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { IndicadorConexion } from "@/components/IndicadorConexion";
 import { AvatarMozo, MenuPerfil } from "@/components/MenuPerfil";
 import { usePerfil } from "@/components/PerfilProvider";
+import { TurnoChip } from "@/components/TurnoChip";
 import { desbloquearAudio, vibrar } from "@/lib/alertas";
 import { activarPush, estadoPush, sincronizarPush, type EstadoPush } from "@/lib/push";
 import { ESTADO_MESA } from "@/lib/estados";
@@ -52,10 +53,13 @@ export function MisMesas({ onMesa }: { onMesa: (id: string) => void }) {
             <MenuPerfil perfil={perfil} />
           </div>
         </div>
-        <p className="mt-1 text-[15px] text-tinta-2">
-          <b className="text-tinta">{mias.length}</b> {mias.length === 1 ? "mesa tuya" : "mesas tuyas"} ·{" "}
-          {mesas.filter((m) => m.estado === "libre").length} libres
-        </p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <TurnoChip />
+          <p className="text-[15px] text-tinta-2">
+            <b className="text-tinta">{mias.length}</b> {mias.length === 1 ? "mesa tuya" : "mesas tuyas"} ·{" "}
+            {mesas.filter((m) => m.estado === "libre").length} libres
+          </p>
+        </div>
       </header>
 
       <main className="space-y-4 px-4 pb-10 pt-4">

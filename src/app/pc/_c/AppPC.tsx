@@ -1,15 +1,21 @@
 "use client";
 
 import clsx from "clsx";
-import { ChefHat, Columns2, LayoutGrid, PencilRuler, Settings, Volume2 } from "lucide-react";
+import { ChefHat, Columns2, History, LayoutGrid, LoaderCircle, PencilRuler, Play, Receipt, Settings, Square, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Confirmar } from "@/components/Confirmar";
 import { IndicadorConexion } from "@/components/IndicadorConexion";
 import { Marca } from "@/components/Marca";
 import { MenuPerfil } from "@/components/MenuPerfil";
 import { usePerfil } from "@/components/PerfilProvider";
-import { desbloquearAudio, mantenerPantallaPrendida, pedirPermisoNotificaciones, sonarNuevo } from "@/lib/alertas";
-import { useLocal } from "@/lib/store/local";
+import { TurnoChip } from "@/components/TurnoChip";
+import { audioListo, desbloquearAudio, mantenerPantallaPrendida, pedirPermisoNotificaciones, sonarNuevo } from "@/lib/alertas";
+import { fechaCorta, hora, mensajeError, precio } from "@/lib/format";
+import { avisar } from "@/lib/store/avisos";
+import { sincronizar, useLocal } from "@/lib/store/local";
+import { getSupabase } from "@/lib/supabase/client";
 import { PlanoVivo } from "./PlanoVivo";
 import { TableroCocina } from "./TableroCocina";
 import { useAlertasCocina } from "./useAlertasCocina";
@@ -17,11 +23,26 @@ import { useAlertasCocina } from "./useAlertasCocina";
 type Vista = "plano" | "cocina" | "ambos";
 const PREF_VISTA = "comandas-vista-pc";
 
+/** Activa sonido, notificaciones de Windows y pantalla prendida. Llamar dentro de un toque/tecla. */
+async function activarAlertas(): Promise<boolean> {
+  void pedirPermisoNotificaciones(); // sin esperar: el cartel puede quedar sin respuesta
+  void mantenerPantallaPrendida();
+  await desbloquearAudio();
+  return audioListo();
+}
+
 export function AppPC() {
   const perfil = usePerfil();
-  const [turno, setTurno] = useState(false);
+  const router = useRouter();
+  const turno = useLocal((s) => s.turno);
+  const cargado = useLocal((s) => s.cargado);
+  const mesas = useLocal((s) => s.mesas);
   const [vista, setVista] = useState<Vista>("ambos");
-  const { recientes, nuevos } = useAlertasCocina(turno);
+  const [sonido, setSonido] = useState(false);
+  const [sinTurnoOk, setSinTurnoOk] = useState(false);
+  const [confirmarFin, setConfirmarFin] = useState(false);
+  const [finalizando, setFinalizando] = useState(false);
+  const { recientes, nuevos, cuentasPedidas } = useAlertasCocina(!!turno);
 
   useEffect(() => {
     try {
@@ -51,15 +72,56 @@ export function AppPC() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // el navegador exige un gesto para el sonido: el primer toque o tecla lo activa (una vez por pestaña)
+  useEffect(() => {
+    if (audioListo()) {
+      setSonido(true);
+      return;
+    }
+    const activar = () => void activarAlertas().then(setSonido);
+    window.addEventListener("pointerdown", activar, { once: true });
+    window.addEventListener("keydown", activar, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", activar);
+      window.removeEventListener("keydown", activar);
+    };
+  }, []);
+
+  // cada vez que se entra con un turno abierto: avisar cuál es (sin pantalla bloqueante)
+  const avisado = useRef(false);
+  useEffect(() => {
+    if (!cargado || !turno || avisado.current) return;
+    avisado.current = true;
+    avisar(`Turno activo · ${fechaCorta(turno.iniciado_en)} desde ${hora(turno.iniciado_en)}`, "ok");
+  }, [cargado, turno]);
+
   const iniciarTurno = async () => {
-    // pedir permiso dentro del gesto, pero SIN esperar: si nadie responde el cartel del
-    // navegador, la promesa queda pendiente para siempre y el turno no arrancaría
-    void pedirPermisoNotificaciones();
-    void mantenerPantallaPrendida();
-    await desbloquearAudio();
+    const ok = await activarAlertas();
+    setSonido(ok);
+    const { error } = await getSupabase().rpc("iniciar_turno");
+    if (error) {
+      avisar(mensajeError(error), "error");
+      return;
+    }
     sonarNuevo(); // confirma que se escucha
-    setTurno(true);
+    avisado.current = true;
+    avisar("Turno iniciado. ¡Buen servicio!", "ok");
+    await sincronizar().catch(() => undefined);
   };
+
+  const finalizarTurno = async () => {
+    setFinalizando(true);
+    const { data, error } = await getSupabase().rpc("finalizar_turno");
+    setFinalizando(false);
+    if (error) {
+      avisar(mensajeError(error), "error");
+      return;
+    }
+    await sincronizar().catch(() => undefined);
+    router.push(`/pc/turnos/${data as string}`);
+  };
+
+  const abiertas = mesas.filter((m) => m.cuenta_id).length;
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -116,6 +178,69 @@ export function AppPC() {
         </div>
       </header>
 
+      {/* barra del turno: estado, cuentas pedidas, sonido y cierre */}
+      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-pizarra-4 bg-pizarra-2 px-5 py-2">
+        <TurnoChip oscuro />
+        {cuentasPedidas.length > 0 && (
+          <div role="region" aria-label="Cuentas pedidas" className="flex min-w-0 flex-wrap items-center gap-2" aria-live="polite">
+            <span className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-[#f29bb5]">
+              <Receipt className="size-4" aria-hidden /> Pidieron la cuenta:
+            </span>
+            {cuentasPedidas.map((m) => (
+              <span
+                key={m.id}
+                className="animate-pop rounded-full border-2 border-[#e47596] bg-[#431425] px-3 py-0.5 font-bold text-[#fbd7e2]"
+              >
+                Mesa {m.numero} · <span className="font-mono">{precio(m.total)}</span>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {!sonido && (
+            <button
+              type="button"
+              onClick={() => void activarAlertas().then(setSonido)}
+              className="flex h-9 animate-pulse items-center gap-2 rounded-md bg-[#3d2b0c] px-3 text-sm font-bold text-[#ffd58a]"
+            >
+              <VolumeX className="size-4" aria-hidden /> Tocá para activar el sonido
+            </button>
+          )}
+          {sonido && (
+            <span className="flex h-9 items-center gap-1.5 px-2 text-sm text-tiza-2">
+              <Volume2 className="size-4" aria-hidden /> Sonido activo
+            </span>
+          )}
+          <Link
+            href="/pc/turnos"
+            className="flex h-9 items-center gap-2 rounded-md px-3 text-sm font-bold text-tiza-2 hover:bg-pizarra-3 hover:text-tiza"
+          >
+            <History className="size-4" aria-hidden /> Turnos
+          </Link>
+          {turno ? (
+            <button
+              type="button"
+              onClick={() => setConfirmarFin(true)}
+              disabled={finalizando}
+              className="flex h-9 items-center gap-2 rounded-md border-2 border-[#e5484d] px-3 text-sm font-bold text-[#ffb4a8] hover:bg-[#3a1512] disabled:opacity-50"
+            >
+              {finalizando ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Square className="size-4" aria-hidden />}
+              Finalizar turno
+            </button>
+          ) : (
+            cargado && (
+              <button
+                type="button"
+                onClick={iniciarTurno}
+                className="flex h-9 items-center gap-2 rounded-md bg-rojo px-3 text-sm font-bold text-white hover:bg-rojo-2"
+              >
+                <Play className="size-4" aria-hidden /> Iniciar turno
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
       <main
         className={clsx(
           "grid min-h-0 flex-1 gap-4 p-4",
@@ -126,7 +251,28 @@ export function AppPC() {
         {vista !== "plano" && <TableroCocina recientes={recientes} compacto={vista === "ambos"} />}
       </main>
 
-      {!turno && <IniciarTurno onIniciar={iniciarTurno} />}
+      {cargado && !turno && !sinTurnoOk && <IniciarTurno onIniciar={iniciarTurno} onAhoraNo={() => setSinTurnoOk(true)} />}
+
+      <Confirmar
+        open={confirmarFin}
+        onOpenChange={setConfirmarFin}
+        oscuro
+        titulo="¿Finalizar el turno?"
+        detalle={
+          <>
+            <p>Se cierra el registro del turno y vas a ver el resumen (también en PDF).</p>
+            {abiertas > 0 && (
+              <p className="mt-2 font-bold text-[#ffb4a8]">
+                Ojo: quedan {abiertas} mesa{abiertas > 1 ? "s" : ""} abierta{abiertas > 1 ? "s" : ""}. Lo que se cobre después va al
+                próximo turno.
+              </p>
+            )}
+          </>
+        }
+        confirmar="Finalizar turno"
+        peligro
+        onConfirmar={finalizarTurno}
+      />
     </div>
   );
 }
@@ -159,8 +305,12 @@ function Resumen({ nuevos }: { nuevos: number }) {
   );
 }
 
-function IniciarTurno({ onIniciar }: { onIniciar: () => void }) {
+/** Solo aparece si NO hay turno abierto. Con turno abierto, entrar no pide nada (solo avisa). */
+function IniciarTurno({ onIniciar, onAhoraNo }: { onIniciar: () => Promise<void>; onAhoraNo: () => void }) {
   const [cargando, setCargando] = useState(false);
+  // hasta que React toma el control, un toque se perdería: el botón espera
+  const [hidratado, setHidratado] = useState(false);
+  useEffect(() => setHidratado(true), []);
   return (
     <div
       role="dialog"
@@ -169,25 +319,38 @@ function IniciarTurno({ onIniciar }: { onIniciar: () => void }) {
       className="fixed inset-0 z-50 grid place-items-center bg-pizarra/95 p-6 backdrop-blur-sm"
     >
       <div className="max-w-xl text-center">
-        <p className="font-mono text-sm font-bold uppercase tracking-[0.3em] text-[#f5b84a]">Salón y cocina</p>
+        <p className="font-mono text-sm font-bold uppercase tracking-[0.3em] text-[#f5b84a]">No hay turno activo</p>
         <h1 id="titulo-turno" className="mt-2 font-display text-7xl font-extrabold uppercase leading-none">
           ¿Arrancamos?
         </h1>
         <p className="mx-auto mt-4 max-w-md text-lg text-tiza-2">
-          Al iniciar el turno se activan el sonido de los pedidos, las notificaciones y la pantalla queda siempre prendida.
+          Al iniciar el turno empieza el registro del día, se activan el sonido y las notificaciones, y la pantalla queda siempre
+          prendida. Se hace una sola vez: si salís y volvés, el turno sigue abierto.
         </p>
         <button
           type="button"
           autoFocus
-          disabled={cargando}
+          disabled={cargando || !hidratado}
           onClick={async () => {
             setCargando(true);
             await onIniciar();
+            setCargando(false);
           }}
-          className="mt-8 inline-flex h-24 items-center gap-4 rounded-2xl bg-rojo px-12 font-display text-4xl font-bold uppercase tracking-wide text-white shadow-[0_6px_0_var(--color-rojo-2)] transition hover:bg-[#c42c23] active:translate-y-1.5 active:shadow-none"
+          className="mt-8 inline-flex h-24 items-center gap-4 rounded-2xl bg-rojo px-12 font-display text-4xl font-bold uppercase tracking-wide text-white shadow-[0_6px_0_var(--color-rojo-2)] transition hover:bg-[#c42c23] active:translate-y-1.5 active:shadow-none disabled:opacity-70"
         >
-          <Volume2 className="size-10" aria-hidden /> Iniciar turno
+          {cargando ? <LoaderCircle className="size-10 animate-spin" aria-hidden /> : <Volume2 className="size-10" aria-hidden />}
+          Iniciar turno
         </button>
+        <div>
+          <button
+            type="button"
+            onClick={onAhoraNo}
+            disabled={!hidratado}
+            className="mt-5 min-h-11 px-4 font-bold text-tiza-2 underline underline-offset-4 hover:text-tiza"
+          >
+            Ahora no, solo quiero mirar o configurar
+          </button>
+        </div>
       </div>
     </div>
   );

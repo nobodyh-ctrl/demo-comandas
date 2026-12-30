@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { notificar, parpadearTitulo, sonarNuevo } from "@/lib/alertas";
+import { notificar, parpadearTitulo, sonarCuenta, sonarNuevo } from "@/lib/alertas";
+import { precio } from "@/lib/format";
+import { avisar } from "@/lib/store/avisos";
 import { useLocal } from "@/lib/store/local";
 
 const REPETIR_MS = 30_000;
@@ -64,5 +66,32 @@ export function useAlertasCocina(activo: boolean) {
     return () => clearInterval(i);
   }, [activo, hayNuevos]);
 
-  return { recientes, nuevos: nuevos.length };
+  // ---- "pidieron la cuenta": notificación de Windows + sonido + aviso en la app
+  const perfiles = useLocal((s) => s.perfiles);
+  const cuentasPedidas = useMemo(
+    () => mesas.filter((m) => m.cuenta_estado === "cuenta_pedida").sort((a, b) => a.numero - b.numero),
+    [mesas],
+  );
+  const cuentasConocidas = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!cargado) return;
+    const ids = new Set(cuentasPedidas.map((m) => m.cuenta_id!));
+    if (cuentasConocidas.current === null) {
+      cuentasConocidas.current = ids;
+      return;
+    }
+    const nuevas = cuentasPedidas.filter((m) => !cuentasConocidas.current!.has(m.cuenta_id!));
+    cuentasConocidas.current = ids;
+    if (!nuevas.length || !activo) return;
+    sonarCuenta();
+    for (const m of nuevas) {
+      const mozo = perfiles.find((p) => p.id === m.mozo_id)?.nombre;
+      const texto = `Mesa ${m.numero} pidió la cuenta`;
+      const detalle = `${mozo ? `Atiende ${mozo} · ` : ""}Total ${precio(m.total)}`;
+      avisar(`${texto} · ${precio(m.total)}`, "info");
+      void notificar(texto, detalle, `cuenta-${m.cuenta_id}`);
+    }
+  }, [cuentasPedidas, cargado, activo, perfiles]);
+
+  return { recientes, nuevos: nuevos.length, cuentasPedidas };
 }

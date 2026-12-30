@@ -51,15 +51,16 @@ pnpm test:e2e                  # flujo completo mozo → cocina → mozo + sesi�
 ## Guion de demo (5 minutos)
 
 1. **(0:00) El problema.** "Hoy el mozo anota en papel, camina a la cocina y la cocina grita cuando está listo." Mostrá la PC con el **plano**: 7 mesas ocupadas, colores + íconos, tiempo y total de cada mesa, el resumen arriba.
-2. **(0:40) Iniciar turno.** En la PC tocá **Iniciar turno** (se escucha la campanita de prueba). Pasá a la vista **Ambos** (tecla `3`).
+2. **(0:40) Iniciar turno.** En la PC tocá **Iniciar turno** (se escucha la campanita de prueba): arranca el registro del día y aparece **"● Turno activo"** también en los celulares. Pasá a la vista **Ambos** (tecla `3`).
 3. **(1:00) El mozo abre una mesa.** Con el celular del mozo 101: tocá una mesa libre → **4** comensales. Ya está abierta a su nombre (en la PC aparece en el plano al instante).
 4. **(1:30) Tomar el pedido en 15 segundos.** Escribí `mila` (+), `muzza` (+), `cafe` (+), tocá la categoría **Bebidas** → Coca (+). Tocá el nombre de un plato para mostrar la foto y la nota rápida "sin sal". **Revisar → Enviar a cocina** → "Enviado ✓".
 5. **(2:15) La cocina lo recibe.** En la PC: suena la alerta, la card entra animada, el título de la pestaña parpadea y aparece la notificación. Señalá **las notas resaltadas** y el **reloj de demora** (ámbar a los 15 min, rojo a los 25: mostrá la mesa 7).
 6. **(2:50) Listo → aviso al mozo.** Tocá **Empezar** y **Listo** (o arrastrá la card). El celular vibra, suena y muestra **"Pedido listo — Mesa X"**. El mozo toca **Entregado**.
 7. **(3:20) Sin señal no se pierde nada.** Poné el celular en modo avión, cargá otro pedido y enviá: "Sin conexión · se envía solo". Sacá el modo avión → llega a cocina una sola vez.
-8. **(4:00) La cuenta.** En el celular, pestaña **Cuenta**: lo consumido, total y por persona → **Pidió la cuenta** (la mesa se pone bordó en el plano) → **Cerrar mesa**.
-9. **(4:30) El dueño.** Como admin: **Editar plano** (arrastrar una mesa, rotarla, guardar → se ve en el celular) y **Administración** (marcar un producto "Sin stock": en el celular aparece apagado).
-10. **(5:00) Cierre.** "Se instala desde el navegador, no hay que bajar nada de un store, y el mozo no se desloguea nunca."
+8. **(4:00) La cuenta.** En el celular, pestaña **Cuenta**: lo consumido, total y por persona → **Pidió la cuenta**: en la PC suena el aviso, sale la notificación de Windows y la mesa aparece en "Pidieron la cuenta" → **Cerrar mesa**.
+9. **(4:20) Cierre del turno.** En la PC, **Finalizar turno** → resumen (facturado, ticket promedio, por mozo, lo más pedido y todos los movimientos) → **Descargar PDF**.
+10. **(4:40) El dueño.** Como admin: **Editar plano** (arrastrar una mesa, rotarla, guardar → se ve en el celular) y **Administración** (marcar un producto "Sin stock": en el celular aparece apagado).
+11. **(5:00) Cierre.** "Se instala desde el navegador, no hay que bajar nada de un store, y el mozo no se desloguea nunca."
 
 ## Checklist del día de la presentación
 
@@ -77,6 +78,7 @@ pnpm test:e2e                  # flujo completo mozo → cocina → mozo + sesi�
 
 ## Arquitectura y decisiones
 
+- **Turnos y movimientos**: tabla `turnos` (un solo turno abierto, índice único parcial) y `eventos_turno` (lo llenan triggers y `enviar_pedido`: mesa abierta, pedido enviado con ítems, en preparación/listo/entregado con minutos, cuenta pedida, mesa cerrada con el total). `resumen_turno()` calcula el cierre desde los eventos; `finalizar_turno()` lo congela en `turnos.resumen`. Con turno abierto, entrar a la PC ya no bloquea: el sonido se activa con el primer toque. `pnpm verificar:turnos` lo prueba.
 - **Estado de mesa derivado**: vista `v_mesas_estado` (`security_invoker`) calcula `libre / ocupada / en_cocina / pedido_listo / cuenta_pedida` desde cuentas y pedidos; nada duplicado.
 - **Pedidos idempotentes**: el celular genera `client_id`; `enviar_pedido` (RPC) inserta pedido + ítems en una transacción y devuelve el mismo pedido si se reintenta. Precio siempre desde la carta (trigger), nunca desde el cliente.
 - **Seguridad**: RLS en todas las tablas; el mozo ve todo pero solo edita sus cuentas; triggers impiden que un mozo cambie estados de cocina o mueva cuentas; solo admin edita plano, carta y usuarios; la clave secreta solo existe en el servidor (`server-only`); anon no lee nada; registro público deshabilitado; CSP y headers de seguridad. `pnpm verificar:rls` lo prueba.

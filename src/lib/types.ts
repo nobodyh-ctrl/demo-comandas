@@ -86,6 +86,13 @@ export interface Pedido {
   items: PedidoItem[];
 }
 
+export interface Turno {
+  id: string;
+  iniciado_en: string;
+  iniciado_por: string | null;
+  cerrado_en: string | null;
+}
+
 /** Dimensiones del plano en unidades de grilla. */
 export const PLANO_W = 32;
 export const PLANO_H = 20;

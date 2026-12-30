@@ -2,7 +2,7 @@
 
 import { AlertCircle, Eye, EyeOff, LoaderCircle, Monitor } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { InstalarApp } from "@/components/InstalarApp";
 import { Marca } from "@/components/Marca";
 import { claveDeMozo, emailDeMozo } from "@/lib/local";
@@ -14,6 +14,8 @@ export function LoginMozo() {
   const [clave, setClave] = useState("");
   const [ver, setVer] = useState(false);
   const [cargando, setCargando] = useState(false);
+  const [hidratado, setHidratado] = useState(false);
+  useEffect(() => setHidratado(true), []);
   const [error, setError] = useState<string | null>(null);
 
   async function entrar(e: React.FormEvent) {
@@ -45,7 +47,8 @@ export function LoginMozo() {
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-5 pb-8 pt-[max(2.5rem,env(safe-area-inset-top))]">
         <Marca />
 
-        <form onSubmit={entrar} className="flex flex-col gap-5" noValidate>
+        {/* method=post: si se enviara antes de hidratar, la contraseña nunca va en la URL */}
+        <form method="post" onSubmit={entrar} className="flex flex-col gap-5" noValidate>
           <div>
             <label htmlFor="codigo" className="mb-1.5 block font-display text-xl font-bold uppercase tracking-wide">
               Código de mozo
@@ -106,7 +109,7 @@ export function LoginMozo() {
 
           <button
             type="submit"
-            disabled={cargando}
+            disabled={cargando || !hidratado}
             className="flex h-16 items-center justify-center gap-2 rounded-md bg-rojo font-display text-2xl font-bold uppercase tracking-wider text-white shadow-[0_4px_0_var(--color-rojo-2)] transition active:translate-y-1 active:shadow-none disabled:opacity-70"
           >
             {cargando ? <LoaderCircle className="size-6 animate-spin" aria-hidden /> : null}

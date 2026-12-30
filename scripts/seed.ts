@@ -97,7 +97,8 @@ async function main() {
   console.log("→ Fotos");
   const subidas = await fotos();
   console.log("→ Carta, plano y mesas");
-  const { error } = await sb.rpc("seed_demo");
+  // reiniciar_demo = limpiar turnos/movimientos + seed_demo (permitido a service_role)
+  const { error } = await sb.rpc("reiniciar_demo");
   if (error) throw error;
   for (const f of subidas) {
     await sb.from("productos").update({ foto_url: f }).eq("slug", f.replace(/\.webp$/, ""));

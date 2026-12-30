@@ -2,7 +2,7 @@
 
 import { AlertCircle, LoaderCircle, Smartphone } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Marca } from "@/components/Marca";
 import { getSupabase } from "@/lib/supabase/client";
 import { errorDeLogin } from "../errores";
@@ -11,6 +11,8 @@ export function LoginPC() {
   const [email, setEmail] = useState("");
   const [clave, setClave] = useState("");
   const [cargando, setCargando] = useState(false);
+  const [hidratado, setHidratado] = useState(false);
+  useEffect(() => setHidratado(true), []);
   const [error, setError] = useState<string | null>(null);
 
   async function entrar(e: React.FormEvent) {
@@ -47,7 +49,8 @@ export function LoginPC() {
       </section>
 
       <section className="flex items-center justify-center p-6">
-        <form onSubmit={entrar} className="w-full max-w-sm space-y-5" noValidate>
+        {/* method=post: si se enviara antes de hidratar, la contraseña nunca va en la URL */}
+        <form method="post" onSubmit={entrar} className="w-full max-w-sm space-y-5" noValidate>
           <div className="lg:hidden">
             <Marca tono="oscuro" compacta />
           </div>
@@ -90,7 +93,7 @@ export function LoginPC() {
 
           <button
             type="submit"
-            disabled={cargando}
+            disabled={cargando || !hidratado}
             className="flex h-14 w-full items-center justify-center gap-2 rounded-md bg-rojo font-display text-xl font-bold uppercase tracking-wider text-white transition hover:bg-rojo-2 disabled:opacity-70"
           >
             {cargando && <LoaderCircle className="size-5 animate-spin" aria-hidden />}
