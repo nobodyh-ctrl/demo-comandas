@@ -125,12 +125,12 @@ export function AppPC() {
   const abiertas = mesas.filter((m) => m.cuenta_id).length;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-pizarra-4 px-5 py-3">
+    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-pizarra-4 px-3 py-3 lg:px-5">
         <Marca tono="oscuro" compacta />
         <Resumen nuevos={nuevos} />
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="flex w-full flex-wrap items-center gap-2 lg:ml-auto lg:w-auto lg:gap-3">
           <div role="tablist" aria-label="Vista" className="flex rounded-lg bg-pizarra-3 p-1">
             {(
               [
@@ -152,7 +152,7 @@ export function AppPC() {
               >
                 <Icon className="size-4" aria-hidden />
                 {l}
-                <kbd className={clsx("rounded px-1 font-mono text-[11px]", vista === v ? "bg-pizarra/15" : "bg-pizarra-4")}>{k}</kbd>
+                <kbd className={clsx("hidden rounded px-1 font-mono text-[11px] lg:inline", vista === v ? "bg-pizarra/15" : "bg-pizarra-4")}>{k}</kbd>
               </button>
             ))}
           </div>
@@ -161,9 +161,10 @@ export function AppPC() {
             <>
               <Link
                 href="/pc/plano"
+                aria-label="Editar plano"
                 className="flex h-10 items-center gap-2 rounded-md border border-pizarra-4 px-3 font-bold text-tiza-2 hover:bg-pizarra-3 hover:text-tiza"
               >
-                <PencilRuler className="size-4" aria-hidden /> Editar plano
+                <PencilRuler className="size-4" aria-hidden /> <span className="hidden sm:inline">Editar plano</span>
               </Link>
               <Link
                 href="/pc/admin"
@@ -180,7 +181,7 @@ export function AppPC() {
       </header>
 
       {/* barra del turno: estado, cuentas pedidas, sonido y cierre */}
-      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-pizarra-4 bg-pizarra-2 px-5 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-pizarra-4 bg-pizarra-2 px-3 py-2 lg:gap-3 lg:px-5">
         <TurnoChip oscuro />
         {cuentasPedidas.length > 0 && (
           <div role="region" aria-label="Cuentas pedidas" className="flex min-w-0 flex-wrap items-center gap-2" aria-live="polite">
@@ -197,33 +198,35 @@ export function AppPC() {
             ))}
           </div>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {!sonido && (
             <button
               type="button"
               onClick={() => void activarAlertas().then(setSonido)}
-              className="flex h-9 animate-pulse items-center gap-2 rounded-md bg-[#3d2b0c] px-3 text-sm font-bold text-[#ffd58a]"
+              className="flex h-9 animate-pulse items-center gap-2 whitespace-nowrap rounded-md bg-[#3d2b0c] px-3 text-sm font-bold text-[#ffd58a]"
             >
-              <VolumeX className="size-4" aria-hidden /> Tocá para activar el sonido
+              <VolumeX className="size-4" aria-hidden /> <span className="sm:hidden">Activar sonido</span>
+              <span className="hidden sm:inline">Tocá para activar el sonido</span>
             </button>
           )}
           {sonido && (
-            <span className="flex h-9 items-center gap-1.5 px-2 text-sm text-tiza-2">
-              <Volume2 className="size-4" aria-hidden /> Sonido activo
+            <span className="flex h-9 items-center gap-1.5 px-2 text-sm text-tiza-2" title="Sonido activo">
+              <Volume2 className="size-4" aria-hidden /> <span className="hidden sm:inline">Sonido activo</span>
             </span>
           )}
           <Link
             href="/pc/turnos"
-            className="flex h-9 items-center gap-2 rounded-md px-3 text-sm font-bold text-tiza-2 hover:bg-pizarra-3 hover:text-tiza"
+            aria-label="Turnos"
+            className="flex h-9 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-bold text-tiza-2 hover:bg-pizarra-3 hover:text-tiza"
           >
-            <History className="size-4" aria-hidden /> Turnos
+            <History className="size-4" aria-hidden /> <span className="hidden sm:inline">Turnos</span>
           </Link>
           {turno ? (
             <button
               type="button"
               onClick={() => setConfirmarFin(true)}
               disabled={finalizando}
-              className="flex h-9 items-center gap-2 rounded-md border-2 border-[#e5484d] px-3 text-sm font-bold text-[#ffb4a8] hover:bg-[#3a1512] disabled:opacity-50"
+              className="flex h-9 items-center gap-2 whitespace-nowrap rounded-md border-2 border-[#e5484d] px-3 text-sm font-bold text-[#ffb4a8] hover:bg-[#3a1512] disabled:opacity-50"
             >
               {finalizando ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Square className="size-4" aria-hidden />}
               Finalizar turno
@@ -233,7 +236,7 @@ export function AppPC() {
               <button
                 type="button"
                 onClick={iniciarTurno}
-                className="flex h-9 items-center gap-2 rounded-md bg-rojo px-3 text-sm font-bold text-white hover:bg-rojo-2"
+                className="flex h-9 items-center gap-2 whitespace-nowrap rounded-md bg-rojo px-3 text-sm font-bold text-white hover:bg-rojo-2"
               >
                 <Play className="size-4" aria-hidden /> Iniciar turno
               </button>
@@ -244,8 +247,8 @@ export function AppPC() {
 
       <main
         className={clsx(
-          "grid min-h-0 flex-1 gap-4 p-4",
-          vista === "ambos" ? "grid-cols-[minmax(0,1fr)_minmax(620px,46%)]" : "grid-cols-1",
+          "grid min-h-0 flex-1 gap-4 p-3 lg:p-4",
+          vista === "ambos" ? "grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(620px,46%)]" : "grid-cols-1",
         )}
       >
         {vista !== "cocina" && <PlanoVivo />}
@@ -293,15 +296,18 @@ function Resumen({ nuevos }: { nuevos: number }) {
   }, [mesas, pedidos]);
 
   return (
-    <p className="flex flex-wrap items-baseline gap-x-4 font-display text-xl font-semibold uppercase tracking-wide text-tiza-2" aria-live="polite">
+    <p
+      className="flex flex-wrap items-baseline gap-x-3 font-display text-base font-semibold uppercase tracking-wide text-tiza-2 lg:gap-x-4 lg:text-xl"
+      aria-live="polite"
+    >
       <span>
-        <b className="num text-3xl text-tiza">{r.ocupadas}</b> de {r.total} mesas ocupadas
+        <b className="num text-2xl text-tiza lg:text-3xl">{r.ocupadas}</b> de {r.total} mesas ocupadas
       </span>
       <span>
-        <b className="num text-3xl text-tiza">{r.comensales}</b> comensales
+        <b className="num text-2xl text-tiza lg:text-3xl">{r.comensales}</b> comensales
       </span>
       <span>
-        <b className={clsx("num text-3xl", nuevos ? "text-[#f5b84a]" : "text-tiza")}>{r.enCocina}</b> pedidos en cocina
+        <b className={clsx("num text-2xl lg:text-3xl", nuevos ? "text-[#f5b84a]" : "text-tiza")}>{r.enCocina}</b> pedidos en cocina
       </span>
     </p>
   );
@@ -322,7 +328,7 @@ function IniciarTurno({ onIniciar, onAhoraNo }: { onIniciar: () => Promise<void>
     >
       <div className="max-w-xl text-center">
         <p className="font-mono text-sm font-bold uppercase tracking-[0.3em] text-[#f5b84a]">No hay turno activo</p>
-        <h1 id="titulo-turno" className="mt-2 font-display text-7xl font-extrabold uppercase leading-none">
+        <h1 id="titulo-turno" className="mt-2 font-display text-5xl font-extrabold uppercase leading-none sm:text-7xl">
           ¿Arrancamos?
         </h1>
         <p className="mx-auto mt-4 max-w-md text-lg text-tiza-2">
@@ -338,7 +344,7 @@ function IniciarTurno({ onIniciar, onAhoraNo }: { onIniciar: () => Promise<void>
             await onIniciar();
             setCargando(false);
           }}
-          className="mt-8 inline-flex h-24 items-center gap-4 rounded-2xl bg-rojo px-12 font-display text-4xl font-bold uppercase tracking-wide text-white shadow-[0_6px_0_var(--color-rojo-2)] transition hover:bg-[#c42c23] active:translate-y-1.5 active:shadow-none disabled:opacity-70"
+          className="mt-8 inline-flex h-20 items-center gap-4 rounded-2xl bg-rojo px-8 font-display text-3xl font-bold sm:h-24 sm:px-12 sm:text-4xl uppercase tracking-wide text-white shadow-[0_6px_0_var(--color-rojo-2)] transition hover:bg-[#c42c23] active:translate-y-1.5 active:shadow-none disabled:opacity-70"
         >
           {cargando ? <LoaderCircle className="size-10 animate-spin" aria-hidden /> : <Volume2 className="size-10" aria-hidden />}
           Iniciar turno

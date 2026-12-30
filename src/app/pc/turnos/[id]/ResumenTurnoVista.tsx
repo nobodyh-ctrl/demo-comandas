@@ -77,7 +77,7 @@ export function ResumenTurnoVista({ id }: { id: string }) {
   const maxProd = Math.max(1, ...resumen.productos.map((p) => p.cantidad));
 
   return (
-    <main className="mx-auto max-w-6xl px-6 pb-16">
+    <main className="mx-auto max-w-6xl px-3 pb-16 sm:px-6">
       <header className="flex flex-wrap items-center gap-4 py-4">
         <Link href="/pc" className="flex h-11 items-center gap-2 rounded-md px-2 font-bold text-tiza-2 hover:bg-pizarra-3 hover:text-tiza">
           <ArrowLeft className="size-5" aria-hidden /> Volver al salón
@@ -108,7 +108,7 @@ export function ResumenTurnoVista({ id }: { id: string }) {
         <p className="font-mono text-xs font-bold uppercase tracking-[0.25em] text-[#f5b84a]">
           {t.cerrado_en ? "Cierre de turno" : "Turno en curso"}
         </p>
-        <h1 className="mt-1 font-display text-5xl font-extrabold uppercase leading-none">{fechaLarga(t.iniciado_en)}</h1>
+        <h1 className="mt-1 font-display text-3xl font-extrabold uppercase leading-none sm:text-5xl">{fechaLarga(t.iniciado_en)}</h1>
         <p className="mt-2 text-tiza-2">
           De <b className="text-tiza">{hora(t.iniciado_en)}</b>
           {t.iniciado_por ? ` (${t.iniciado_por})` : ""} a{" "}
@@ -142,7 +142,8 @@ export function ResumenTurnoVista({ id }: { id: string }) {
         <section className="rounded-xl border border-pizarra-4 bg-pizarra-2 p-5">
           <h2 className="mb-3 font-display text-2xl font-bold uppercase">Por mozo</h2>
           {resumen.por_mozo.length === 0 && <p className="text-tiza-3">Sin ventas registradas en el turno.</p>}
-          <table className={clsx("w-full text-left", resumen.por_mozo.length === 0 && "hidden")}>
+          <div className="-mx-1 overflow-x-auto px-1">
+          <table className={clsx("w-full min-w-[440px] text-left", resumen.por_mozo.length === 0 && "hidden")}>
             <thead className="text-xs uppercase tracking-widest text-tiza-2">
               <tr>
                 <th className="py-1">Mozo</th>
@@ -167,6 +168,7 @@ export function ResumenTurnoVista({ id }: { id: string }) {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
 
         <section className="rounded-xl border border-pizarra-4 bg-pizarra-2 p-5">

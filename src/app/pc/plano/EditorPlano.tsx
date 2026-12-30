@@ -271,8 +271,8 @@ export function EditorPlano() {
   const zonaActual = estado.zonas.find((z) => z.id === zonaId);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center gap-4 border-b border-pizarra-4 px-5 py-3">
+    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-pizarra-4 px-3 py-3 lg:px-5">
         <Link
           href="/pc"
           className="flex h-11 items-center gap-2 rounded-md px-2 font-bold text-tiza-2 hover:bg-pizarra-3 hover:text-tiza"
@@ -314,7 +314,7 @@ export function EditorPlano() {
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)_300px] gap-4 p-4">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-3 lg:grid-cols-[220px_minmax(0,1fr)_300px] lg:p-4">
         {/* paleta */}
         <aside className="space-y-4 overflow-y-auto">
           <section>
@@ -338,7 +338,7 @@ export function EditorPlano() {
               })}
             </div>
           </section>
-          <section className="text-sm text-tiza-2">
+          <section className="hidden text-sm text-tiza-2 lg:block">
             <h2 className="mb-2 font-bold uppercase tracking-widest">Atajos</h2>
             <ul className="space-y-1">
               <li><kbd className="font-mono">←↑→↓</kbd> mover (Shift: más)</li>
@@ -456,7 +456,10 @@ export function EditorPlano() {
                       <span className="num block font-bold" style={{ fontSize: Math.max(14, Math.min(m.ancho, m.alto) * u * 0.34) }}>
                         {m.numero}
                       </span>
-                      <span className="font-mono text-xs text-tiza-2">{m.capacidad} lug.</span>
+                      <span className="font-mono text-xs text-tiza-2">
+                        {m.capacidad}
+                        {Math.min(m.ancho, m.alto) * u >= 64 ? " lug." : ""}
+                      </span>
                     </span>
                     {sel === m.id && (
                       <span
@@ -477,7 +480,7 @@ export function EditorPlano() {
         <aside className="overflow-y-auto rounded-xl border border-pizarra-4 bg-pizarra-2 p-4">
           {!mesa ? (
             <p className="text-tiza-2">
-              Tocá una mesa para editarla, o agregá una nueva desde la izquierda. Doble clic en una zona para renombrarla.
+              Tocá una mesa para editarla, o agregá una nueva con “Agregar mesa”. Doble clic (o el lápiz) en una zona para renombrarla.
             </p>
           ) : (
             <div className="space-y-4">

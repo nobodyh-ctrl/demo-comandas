@@ -28,7 +28,7 @@ export function HistorialTurnos() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-4xl px-6 pb-16">
+    <main className="mx-auto max-w-4xl px-3 pb-16 sm:px-6">
       <header className="flex items-center gap-4 py-4">
         <Link href="/pc" className="flex h-11 items-center gap-2 rounded-md px-2 font-bold text-tiza-2 hover:bg-pizarra-3 hover:text-tiza">
           <ArrowLeft className="size-5" aria-hidden /> Volver al salón

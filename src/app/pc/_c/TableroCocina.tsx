@@ -59,7 +59,7 @@ export function TableroCocina({ recientes, compacto }: { recientes: Set<string>;
         onDragCancel={() => setArrastrando(null)}
         onDragEnd={alSoltar}
       >
-        <div className={clsx("grid min-h-0 flex-1 grid-cols-3", compacto ? "gap-2" : "gap-4")}>
+        <div className={clsx("grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-3", compacto ? "md:gap-2" : "md:gap-4")}>
           {COLUMNAS.map((c) => (
             <Columna
               key={c.estado}
@@ -112,7 +112,7 @@ function Columna({
           {cantidad}
         </span>
       </h2>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2 pt-4">{children}</div>
+      <div className="space-y-4 p-2 pt-4 md:min-h-0 md:flex-1 md:overflow-y-auto">{children}</div>
     </div>
   );
 }
@@ -137,7 +137,7 @@ function Arrastrable({ id, children }: { id: string; children: React.ReactNode }
 function EstadoVacio() {
   const [img, setImg] = useState(true);
   return (
-    <div className="pointer-events-none absolute inset-0 top-14 grid place-items-center p-6">
+    <div className="pointer-events-none relative grid place-items-center p-6 md:absolute md:inset-0 md:top-14">
       <div className="max-w-sm text-center">
         {img && (
           // eslint-disable-next-line @next/next/no-img-element

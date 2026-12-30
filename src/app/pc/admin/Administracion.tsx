@@ -19,12 +19,12 @@ type Tab = "carta" | "mozos" | "demo";
 export function Administracion() {
   const [tab, setTab] = useState<Tab>("carta");
   return (
-    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-6 pb-12">
-      <header className="flex items-center gap-4 py-4">
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-3 pb-12 sm:px-6">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 py-4">
         <Link href="/pc" className="flex h-11 items-center gap-2 rounded-md px-2 font-bold text-tiza-2 hover:bg-pizarra-3 hover:text-tiza">
           <ArrowLeft className="size-5" aria-hidden /> Volver
         </Link>
-        <h1 className="font-display text-4xl font-extrabold uppercase tracking-wide">Administración</h1>
+        <h1 className="font-display text-3xl font-extrabold uppercase tracking-wide sm:text-4xl">Administración</h1>
       </header>
       <div role="tablist" className="mb-6 flex gap-1 border-b border-pizarra-4">
         {(
@@ -124,7 +124,7 @@ function FilaProducto({ p }: { p: Producto }) {
   };
 
   return (
-    <li className="flex items-center gap-4 px-4 py-2">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4">
       <label className="relative grid size-14 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg bg-pizarra-3" title="Cambiar foto">
         {foto ? (
           // eslint-disable-next-line @next/next/no-img-element
