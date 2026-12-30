@@ -1,0 +1,13 @@
+"use client";
+
+import { useEffect } from "react";
+
+export function RegistrarSW() {
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || process.env.NODE_ENV !== "production") return;
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+      /* sin SW la app igual funciona online */
+    });
+  }, []);
+  return null;
+}

@@ -1,0 +1,233 @@
+"use client";
+
+import clsx from "clsx";
+import { BellRing, CloudOff, Users } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { IndicadorConexion } from "@/components/IndicadorConexion";
+import { AvatarMozo, MenuPerfil } from "@/components/MenuPerfil";
+import { usePerfil } from "@/components/PerfilProvider";
+import { desbloquearAudio, pedirPermisoNotificaciones } from "@/lib/alertas";
+import { ESTADO_MESA } from "@/lib/estados";
+import { minutosDesde, tiempo } from "@/lib/format";
+import { useAhora, useOnline } from "@/lib/hooks";
+import { LOCAL } from "@/lib/local";
+import { useLocal } from "@/lib/store/local";
+import type { MesaEstado, Perfil } from "@/lib/types";
+import { BannersListos, useAvisosListos } from "./AvisosListos";
+import { EstadoEnvios } from "./EstadoEnvios";
+
+type Filtro = "todas" | "mias" | "libres";
+
+export function MisMesas({ onMesa }: { onMesa: (id: string) => void }) {
+  const perfil = usePerfil();
+  const { cargado, zonas, mesas, perfiles, error } = useLocal();
+  const avisos = useAvisosListos();
+  const online = useOnline();
+  const ahora = useAhora(30_000);
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+
+  const mias = mesas.filter((m) => m.mozo_id === perfil.id);
+  const porZona = useMemo(
+    () =>
+      zonas.map((z) => ({
+        zona: z,
+        mesas: mesas
+          .filter((m) => m.zona_id === z.id)
+          .filter((m) => (filtro === "mias" ? m.mozo_id === perfil.id : filtro === "libres" ? m.estado === "libre" : true)),
+      })),
+    [zonas, mesas, filtro, perfil.id],
+  );
+
+  return (
+    <div className="min-h-dvh bg-papel">
+      <header className="pt-seguro sticky top-0 z-20 border-b-2 border-tinta bg-papel/95 px-4 pb-3 backdrop-blur-sm">
+        <div className="flex items-center justify-between gap-3 pt-2">
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-rojo">{LOCAL.nombre}</p>
+            <h1 className="font-display text-4xl font-extrabold uppercase leading-none">Mesas</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <IndicadorConexion compacto />
+            <MenuPerfil perfil={perfil} />
+          </div>
+        </div>
+        <p className="mt-1 text-[15px] text-tinta-2">
+          <b className="text-tinta">{mias.length}</b> {mias.length === 1 ? "mesa tuya" : "mesas tuyas"} ·{" "}
+          {mesas.filter((m) => m.estado === "libre").length} libres
+        </p>
+      </header>
+
+      <main className="space-y-4 px-4 pb-10 pt-4">
+        {!online && (
+          <p className="flex items-center gap-2 rounded-lg bg-tinta px-3 py-3 font-bold text-papel">
+            <CloudOff className="size-5 shrink-0" aria-hidden /> Sin conexión. Podés seguir tomando pedidos: se envían solos al volver.
+          </p>
+        )}
+
+        <ActivarAvisos />
+        <BannersListos avisos={avisos} onMesa={onMesa} />
+        <EstadoEnvios />
+
+        <div role="tablist" aria-label="Filtrar mesas" className="grid grid-cols-3 gap-1 rounded-lg bg-papel-2 p-1">
+          {(
+            [
+              ["todas", "Todas"],
+              ["mias", "Mías"],
+              ["libres", "Libres"],
+            ] as const
+          ).map(([v, l]) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={filtro === v}
+              onClick={() => setFiltro(v)}
+              className={clsx(
+                "h-12 rounded-md font-display text-lg font-bold uppercase tracking-wide",
+                filtro === v ? "bg-tinta text-papel" : "text-tinta-2",
+              )}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+
+        {!cargado && !error && <EsqueletoMesas />}
+        {error && !cargado && (
+          <p role="alert" className="rounded-lg bg-rojo-claro p-4 font-bold text-rojo-2">
+            No pudimos cargar las mesas. Revisá la conexión; reintentamos solos.
+          </p>
+        )}
+
+        {porZona.map(({ zona, mesas: ms }) =>
+          ms.length ? (
+            <section key={zona.id} aria-labelledby={`zona-${zona.id}`}>
+              <h2
+                id={`zona-${zona.id}`}
+                className="mb-2 flex items-center gap-2 font-display text-xl font-bold uppercase tracking-widest text-tinta-2"
+              >
+                {zona.nombre}
+                <span className="h-px flex-1 bg-linea" aria-hidden />
+              </h2>
+              <ul className="grid grid-cols-3 gap-2.5 min-[480px]:grid-cols-4">
+                {ms.map((m) => (
+                  <li key={m.id}>
+                    <MesaTile
+                      mesa={m}
+                      mia={m.mozo_id === perfil.id}
+                      mozo={perfiles.find((p) => p.id === m.mozo_id)}
+                      ahora={ahora}
+                      onClick={() => onMesa(m.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null,
+        )}
+
+        {cargado && filtro === "mias" && mias.length === 0 && (
+          <p className="rounded-lg border-2 border-dashed border-linea p-6 text-center text-tinta-2">
+            Todavía no tenés mesas. Tocá una libre para abrirla.
+          </p>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function MesaTile({
+  mesa,
+  mia,
+  mozo,
+  ahora,
+  onClick,
+}: {
+  mesa: MesaEstado;
+  mia: boolean;
+  mozo?: Perfil;
+  ahora: number;
+  onClick: () => void;
+}) {
+  const info = ESTADO_MESA[mesa.estado];
+  const Icon = info.icon;
+  const libre = mesa.estado === "libre";
+  const etiqueta = `Mesa ${mesa.numero}, ${info.label}${mozo ? `, atiende ${mozo.nombre}` : ""}${mia ? ", es tuya" : ""}`;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={etiqueta}
+      className={clsx(
+        info.clase,
+        "relative flex aspect-[1/1.05] w-full flex-col rounded-lg border-2 p-2 text-left transition active:scale-[0.97]",
+        libre && "border-dashed",
+        mia && "border-[3px] shadow-[3px_3px_0_var(--color-tinta)]",
+        mesa.estado === "pedido_listo" && "anillo-listo",
+        !mia && !libre && "opacity-80",
+      )}
+      style={{ background: "var(--fondo)", borderColor: mia ? "var(--color-tinta)" : "var(--borde)", color: "var(--texto)" }}
+    >
+      {mia && (
+        <span className="absolute -right-[3px] -top-[3px] rounded-bl-md rounded-tr-lg bg-tinta px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-papel">
+          Tuya
+        </span>
+      )}
+      <span className="num text-[2.6rem] font-bold leading-[0.9]">{mesa.numero}</span>
+      {!libre && mesa.abierta_en && (
+        <span className="font-mono text-xs font-bold opacity-80">{tiempo(minutosDesde(mesa.abierta_en, ahora))}</span>
+      )}
+      <span className="mt-auto flex items-center gap-1 text-[13px] font-bold leading-tight" style={{ color: "var(--acento)" }}>
+        <Icon className={clsx("size-4 shrink-0", mesa.estado === "pedido_listo" && "campana")} aria-hidden />
+        <span className="truncate">{info.corto}</span>
+      </span>
+      {!libre && (
+        <span className="mt-0.5 flex items-center gap-1 text-[13px] font-bold">
+          <Users className="size-3.5" aria-hidden />
+          {mesa.comensales}
+          {mozo && (
+            <span className="ml-auto">
+              <AvatarMozo perfil={mozo} size="sm" />
+            </span>
+          )}
+        </span>
+      )}
+      {libre && <span className="text-[13px] opacity-80">{mesa.capacidad} lugares</span>}
+    </button>
+  );
+}
+
+function ActivarAvisos() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    setVisible(typeof Notification !== "undefined" && Notification.permission === "default");
+  }, []);
+  if (!visible) return null;
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        await desbloquearAudio();
+        await pedirPermisoNotificaciones();
+        setVisible(false);
+      }}
+      className="flex min-h-14 w-full items-center gap-3 rounded-lg border-2 border-tinta bg-white px-3 text-left font-bold"
+    >
+      <BellRing className="size-6 shrink-0 text-rojo" aria-hidden />
+      <span>
+        Activar avisos
+        <span className="block text-sm font-normal text-tinta-2">Para enterarte cuando un pedido está listo.</span>
+      </span>
+    </button>
+  );
+}
+
+function EsqueletoMesas() {
+  return (
+    <ul className="grid grid-cols-3 gap-2.5" aria-label="Cargando mesas">
+      {Array.from({ length: 9 }, (_, i) => (
+        <li key={i} className="aspect-[1/1.05] animate-pulse rounded-lg bg-papel-2" />
+      ))}
+    </ul>
+  );
+}
