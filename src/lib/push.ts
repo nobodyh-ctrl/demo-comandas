@@ -120,14 +120,17 @@ export async function sincronizarPush(): Promise<void> {
   }
 }
 
-/** Al cerrar sesión: este celular deja de recibir avisos de ese mozo. */
+/**
+ * Al cerrar sesión: el servidor deja de mandarle avisos a este celular (se borra el registro),
+ * pero la suscripción y el permiso del navegador se CONSERVAN. Al volver a entrar,
+ * sincronizarPush() lo re-registra solo, sin volver a preguntar.
+ */
 export async function desactivarPush(): Promise<void> {
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     const sub = await reg?.pushManager.getSubscription();
     if (!sub) return;
     await getSupabase().from("push_suscripciones").delete().eq("endpoint", sub.endpoint);
-    await sub.unsubscribe();
   } catch {
     /* no bloquear el cierre de sesión */
   }

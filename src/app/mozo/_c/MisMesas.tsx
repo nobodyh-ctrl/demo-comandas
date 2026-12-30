@@ -3,7 +3,9 @@
 import clsx from "clsx";
 import { BellOff, BellRing, CloudOff, LoaderCircle, Share, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Confirmar } from "@/components/Confirmar";
 import { IndicadorConexion } from "@/components/IndicadorConexion";
+import { PieApp } from "@/components/PieApp";
 import { AvatarMozo, MenuPerfil } from "@/components/MenuPerfil";
 import { usePerfil } from "@/components/PerfilProvider";
 import { TurnoChip } from "@/components/TurnoChip";
@@ -136,6 +138,7 @@ export function MisMesas({ onMesa }: { onMesa: (id: string) => void }) {
           </p>
         )}
       </main>
+      <PieApp className="pb-seguro border-t border-linea pt-3" />
     </div>
   );
 }
@@ -206,19 +209,76 @@ function MesaTile({
  * Notificaciones del celular (Web Push): llegan aunque la app esté cerrada o la pantalla bloqueada.
  * iPhone: solo con la app instalada en la pantalla de inicio (iOS 16.4+).
  */
+const PUSH_NO = "comandas-push-ahora-no"; // momento en que dijo "Ahora no"
+const OCHO_HORAS = 8 * 60 * 60 * 1000;
+
 function ActivarAvisos() {
   const [estado, setEstado] = useState<EstadoPush | null>(null);
   const [cargando, setCargando] = useState(false);
   const [oculto, setOculto] = useState(false);
   const [fallo, setFallo] = useState(false);
+  const [popup, setPopup] = useState(false);
 
   useEffect(() => {
-    void estadoPush().then(setEstado);
-    void sincronizarPush(); // si ya había permiso, re-registra este celular para el mozo actual
-    try {
-      setOculto(localStorage.getItem("comandas-aviso-push-oculto") === "1");
-    } catch {}
+    let vivo = true;
+    (async () => {
+      // primero re-registrar (si ya tenía permiso, al volver a entrar queda activo sin preguntar)
+      await sincronizarPush();
+      const e = await estadoPush();
+      if (!vivo) return;
+      setEstado(e);
+      try {
+        setOculto(localStorage.getItem("comandas-aviso-push-oculto") === "1");
+        const dijoNo = Number(localStorage.getItem(PUSH_NO) ?? 0);
+        if (e === "pendiente" && Date.now() - dijoNo > OCHO_HORAS) setPopup(true);
+      } catch {
+        if (e === "pendiente") setPopup(true);
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
   }, []);
+
+  const activar = async () => {
+    setCargando(true);
+    // primero el permiso (iOS lo exige dentro del toque), después el audio
+    const final = await activarPush().catch(() => "error" as const);
+    void desbloquearAudio();
+    setCargando(false);
+    if (final === "error") {
+      setFallo(true);
+      return;
+    }
+    setFallo(false);
+    setEstado(final);
+    if (final === "activo") vibrar(40);
+  };
+
+  const popupActivar = (
+    <Confirmar
+      open={popup}
+      onOpenChange={(v) => {
+        setPopup(v);
+        // cerrarlo de cualquier forma cuenta como "ahora no": no insiste por 8 horas (queda el botón)
+        if (!v) {
+          try {
+            localStorage.setItem(PUSH_NO, String(Date.now()));
+          } catch {}
+        }
+      }}
+      titulo="¿Activar notificaciones?"
+      detalle={
+        <p>
+          Te avisamos en el celular cuando un pedido está listo para llevar, <b>aunque tengas la app cerrada</b> o el celular
+          bloqueado.
+        </p>
+      }
+      confirmar="Sí, activar"
+      cancelar="Ahora no"
+      onConfirmar={() => void activar()}
+    />
+  );
 
   if (!estado || estado === "activo" || estado === "no-soportado") return null;
   if (oculto && estado !== "pendiente") return null;
@@ -264,23 +324,12 @@ function ActivarAvisos() {
   }
 
   return (
+    <>
+    {popupActivar}
     <button
       type="button"
       disabled={cargando}
-      onClick={async () => {
-        setCargando(true);
-        // primero el permiso (iOS lo exige dentro del toque), después el audio
-        const final = await activarPush().catch(() => "error" as const);
-        void desbloquearAudio();
-        setCargando(false);
-        if (final === "error") {
-          setFallo(true);
-          return;
-        }
-        setFallo(false);
-        setEstado(final);
-        if (final === "activo") vibrar(40);
-      }}
+      onClick={() => void activar()}
       className="flex min-h-14 w-full items-center gap-3 rounded-lg border-2 border-tinta bg-white px-3 text-left font-bold disabled:opacity-60"
     >
       {cargando ? <LoaderCircle className="size-6 shrink-0 animate-spin" aria-hidden /> : <BellRing className="size-6 shrink-0 text-rojo" aria-hidden />}
@@ -293,6 +342,7 @@ function ActivarAvisos() {
         </span>
       </span>
     </button>
+    </>
   );
 }
 

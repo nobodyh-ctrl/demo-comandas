@@ -1,6 +1,19 @@
 import type { NextConfig } from "next";
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const dev = process.env.NODE_ENV !== "production";
+
+// versión (package.json) y build (commit corto: Vercel lo provee; local, git) para el pie de página
+const version = (JSON.parse(readFileSync("./package.json", "utf8")) as { version: string }).version;
+function commitCorto(): string {
+  if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7);
+  try {
+    return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    return "local";
+  }
+}
 
 // CSP: solo nuestro origen + Supabase (REST, Realtime por WebSocket y Storage)
 const csp = [
@@ -20,6 +33,11 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  env: {
+    NEXT_PUBLIC_APP_VERSION: version,
+    NEXT_PUBLIC_APP_BUILD: commitCorto(),
+    NEXT_PUBLIC_APP_BUILD_FECHA: new Date().toISOString().slice(0, 10),
+  },
   async headers() {
     return [
       {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { InstalarApp } from "@/components/InstalarApp";
 import { Marca } from "@/components/Marca";
+import { PieApp } from "@/components/PieApp";
 import { claveDeMozo, emailDeMozo } from "@/lib/local";
 import { getSupabase } from "@/lib/supabase/client";
 import { errorDeLogin } from "./errores";
@@ -126,6 +127,7 @@ export function LoginMozo() {
           <Monitor className="size-5" aria-hidden /> Entrar desde la PC
         </Link>
       </div>
+      <PieApp className="pb-seguro" />
     </main>
   );
 }

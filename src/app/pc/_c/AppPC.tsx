@@ -9,6 +9,7 @@ import { Confirmar } from "@/components/Confirmar";
 import { IndicadorConexion } from "@/components/IndicadorConexion";
 import { Marca } from "@/components/Marca";
 import { MenuPerfil } from "@/components/MenuPerfil";
+import { PieApp } from "@/components/PieApp";
 import { usePerfil } from "@/components/PerfilProvider";
 import { TurnoChip } from "@/components/TurnoChip";
 import { audioListo, desbloquearAudio, mantenerPantallaPrendida, pedirPermisoNotificaciones, sonarNuevo } from "@/lib/alertas";
@@ -250,6 +251,7 @@ export function AppPC() {
         {vista !== "cocina" && <PlanoVivo />}
         {vista !== "plano" && <TableroCocina recientes={recientes} compacto={vista === "ambos"} />}
       </main>
+      <PieApp tono="oscuro" className="shrink-0 border-t border-pizarra-4 !py-1.5" />
 
       {cargado && !turno && !sinTurnoOk && <IniciarTurno onIniciar={iniciarTurno} onAhoraNo={() => setSinTurnoOk(true)} />}
 

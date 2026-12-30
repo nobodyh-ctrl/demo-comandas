@@ -12,9 +12,23 @@ interface Props {
   onConfirmar: () => void;
   peligro?: boolean;
   oscuro?: boolean;
+  /** texto del botón secundario (por defecto "Cancelar") */
+  cancelar?: string;
+  onCancelar?: () => void;
 }
 
-export function Confirmar({ open, onOpenChange, titulo, detalle, confirmar, onConfirmar, peligro, oscuro }: Props) {
+export function Confirmar({
+  open,
+  onOpenChange,
+  titulo,
+  detalle,
+  confirmar,
+  onConfirmar,
+  peligro,
+  oscuro,
+  cancelar = "Cancelar",
+  onCancelar,
+}: Props) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -36,12 +50,13 @@ export function Confirmar({ open, onOpenChange, titulo, detalle, confirmar, onCo
           )}
           <div className="mt-6 grid grid-cols-2 gap-3">
             <Dialog.Close
+              onClick={onCancelar}
               className={clsx(
                 "h-14 rounded-md border-2 font-bold",
                 oscuro ? "border-pizarra-4 text-tiza hover:bg-pizarra-4" : "border-tinta text-tinta",
               )}
             >
-              Cancelar
+              {cancelar}
             </Dialog.Close>
             <button
               type="button"

@@ -26,7 +26,15 @@ async function loginMozo(page: Page, codigo = "101", clave = "1234") {
   await page.getByLabel("Contraseña", { exact: true }).fill(clave);
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL("**/mozo");
+  await responderPopupNotificaciones(page, "Ahora no");
   await expect(page.getByRole("heading", { name: "Mesas" })).toBeVisible();
+}
+
+/** El popup "¿Activar notificaciones?" aparece al entrar si todavía no están activadas. */
+async function responderPopupNotificaciones(page: Page, respuesta: "Ahora no" | "Sí, activar") {
+  const popup = page.getByRole("alertdialog", { name: "¿Activar notificaciones?" });
+  await popup.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+  if (await popup.isVisible()) await popup.getByRole("button", { name: respuesta }).click();
 }
 
 test.describe.serial("flujo completo mozo → cocina → mozo", () => {

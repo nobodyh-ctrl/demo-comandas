@@ -4,6 +4,7 @@ import { AlertCircle, LoaderCircle, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Marca } from "@/components/Marca";
+import { PieApp } from "@/components/PieApp";
 import { getSupabase } from "@/lib/supabase/client";
 import { errorDeLogin } from "../errores";
 
@@ -48,7 +49,7 @@ export function LoginPC() {
         <p className="relative text-xs text-tiza-3">Fotos: Freepik · Magnific</p>
       </section>
 
-      <section className="flex items-center justify-center p-6">
+      <section className="relative flex items-center justify-center p-6 pb-14">
         {/* method=post: si se enviara antes de hidratar, la contraseña nunca va en la URL */}
         <form method="post" onSubmit={entrar} className="w-full max-w-sm space-y-5" noValidate>
           <div className="lg:hidden">
@@ -104,6 +105,7 @@ export function LoginPC() {
             <Smartphone className="size-4" aria-hidden /> Soy mozo
           </Link>
         </form>
+        <PieApp tono="oscuro" className="absolute inset-x-0 bottom-2" />
       </section>
     </main>
   );

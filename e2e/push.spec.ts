@@ -148,3 +148,93 @@ test("push: la API rechaza a quien no es cocina", async () => {
     await navegador.close();
   }
 });
+
+test("popup de notificaciones: aparece al entrar y con 'Ahora no' queda el botón (no insiste)", async () => {
+  const navegador = await chromium.launch({ channel: "chrome" });
+  try {
+    const ctx = await navegador.newContext({ baseURL: BASE, viewport: { width: 390, height: 844 } });
+    const p = await ctx.newPage();
+    await p.goto("/login");
+    await p.getByLabel("Código de mozo").fill("103");
+    await p.getByLabel("Contraseña", { exact: true }).fill("1234");
+    await p.getByRole("button", { name: "Entrar" }).click();
+    await p.waitForURL("**/mozo");
+
+    const popup = p.getByRole("alertdialog", { name: "¿Activar notificaciones?" });
+    await expect(popup).toBeVisible({ timeout: 10_000 });
+    await expect(popup.getByRole("button", { name: "Sí, activar" })).toBeVisible();
+    await popup.getByRole("button", { name: "Ahora no" }).click();
+    await expect(popup).toBeHidden();
+    await expect(p.getByRole("button", { name: /Activar notificaciones/ })).toBeVisible();
+
+    await p.reload(); // dentro de las 8 horas no vuelve a preguntar
+    await expect(p.getByRole("button", { name: /Activar notificaciones/ })).toBeVisible({ timeout: 10_000 });
+    await expect(popup).toHaveCount(0);
+  } finally {
+    await navegador.close();
+  }
+});
+
+test("las notificaciones siguen activas al salir y volver a entrar (no se pide de nuevo)", async () => {
+  const endpoint = `https://fcm.googleapis.com/fcm/send/e2e-${randomBytes(8).toString("hex")}`;
+  const navegador = await chromium.launch({ channel: "chrome" });
+  const mateo = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false },
+  });
+  await mateo.auth.signInWithPassword({ email: "mozo-102@comandas.local", password: "cmd-1234" });
+  const registrado = async () =>
+    ((await mateo.from("push_suscripciones").select("id").eq("endpoint", endpoint)).data ?? []).length > 0;
+
+  try {
+    const ctx = await navegador.newContext({ baseURL: BASE, viewport: { width: 390, height: 844 }, permissions: ["notifications"] });
+    // PushManager simulado: el servicio de push real no funciona en Chrome automatizado
+    await ctx.addInitScript((ep: string) => {
+      const sub = {
+        endpoint: ep,
+        expirationTime: null,
+        toJSON: () => ({ endpoint: ep, keys: { p256dh: "B".repeat(87), auth: "A".repeat(22) } }),
+        unsubscribe: async () => {
+          localStorage.setItem("__desuscripto", "1");
+          localStorage.removeItem("__sub");
+          return true;
+        },
+      };
+      PushManager.prototype.getSubscription = async () => (localStorage.getItem("__sub") ? (sub as unknown as PushSubscription) : null);
+      PushManager.prototype.subscribe = async () => {
+        localStorage.setItem("__sub", "1");
+        return sub as unknown as PushSubscription;
+      };
+    }, endpoint);
+    const p = await ctx.newPage();
+
+    const entrar = async () => {
+      await p.goto("/login");
+      await p.getByLabel("Código de mozo").fill("102");
+      await p.getByLabel("Contraseña", { exact: true }).fill("1234");
+      await p.getByRole("button", { name: "Entrar" }).click();
+      await p.waitForURL("**/mozo");
+      await expect(p.getByRole("heading", { name: "Mesas" })).toBeVisible();
+    };
+
+    await entrar();
+    await expect.poll(registrado, { timeout: 15_000 }).toBe(true); // queda activo para Mateo
+    await expect(p.getByRole("alertdialog", { name: "¿Activar notificaciones?" })).toHaveCount(0);
+
+    // cerrar sesión: el servidor deja de avisarle a este celular, pero NO se desuscribe
+    await p.getByRole("button", { name: /Menú de Mateo/ }).click();
+    await p.getByRole("button", { name: "Cerrar sesión" }).click();
+    await p.getByRole("alertdialog").getByRole("button", { name: "Cerrar sesión" }).click();
+    await p.waitForURL("**/login");
+    await expect.poll(registrado, { timeout: 10_000 }).toBe(false);
+    expect(await p.evaluate(() => localStorage.getItem("__desuscripto"))).toBeNull();
+
+    // vuelve a entrar: activo otra vez sin preguntar nada
+    await entrar();
+    await expect.poll(registrado, { timeout: 15_000 }).toBe(true);
+    await expect(p.getByRole("alertdialog", { name: "¿Activar notificaciones?" })).toHaveCount(0);
+    await expect(p.getByRole("button", { name: /Activar notificaciones/ })).toHaveCount(0);
+  } finally {
+    await mateo.from("push_suscripciones").delete().eq("endpoint", endpoint);
+    await navegador.close();
+  }
+});
